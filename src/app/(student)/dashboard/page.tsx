@@ -1,69 +1,102 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import {
+  BookOpen,
+  ClipboardList,
+  Timer,
+  CreditCard,
+  ChevronRight,
+  CheckCircle2,
+} from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { hasActiveSubscription } from "@/lib/auth/subscription";
+import { getStudentCourses, getRecentProgress } from "@/services/learning";
 import { db } from "@/lib/db";
-import { faculties, departments, academicLevels, subscriptions, semesters } from "@/database/schema";
-import { eq, and, desc } from "drizzle-orm";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { faculties, departments, academicLevels } from "@/database/schema";
+import { eq } from "drizzle-orm";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BookOpen, ClipboardList, Timer, CreditCard } from "lucide-react";
 
 export default async function StudentDashboardPage() {
   const user = await getCurrentUser();
-
-  if (!user) {
-    redirect("/sign-in");
-  }
-
-  if (!user.onboardingCompleted) {
-    redirect("/onboarding");
-  }
+  if (!user) redirect("/sign-in");
+  if (!user.onboardingCompleted) redirect("/onboarding");
 
   const displayName =
     [user.firstName, user.lastName].filter(Boolean).join(" ") || "Student";
 
-  // Load academic context
-  const [faculty, department, level, activeSubscription] = await Promise.all([
-    user.facultyId
-      ? db.query.faculties.findFirst({ where: eq(faculties.id, user.facultyId) })
-      : null,
-    user.departmentId
-      ? db.query.departments.findFirst({
-          where: eq(departments.id, user.departmentId),
-        })
-      : null,
-    user.levelId
-      ? db.query.academicLevels.findFirst({
-          where: eq(academicLevels.id, user.levelId),
-        })
-      : null,
-    db.query.subscriptions.findFirst({
-      where: and(
-        eq(subscriptions.userId, user.id),
-        eq(subscriptions.status, "ACTIVE")
+  const [faculty, department, level, entitled, courses, recent] =
+    await Promise.all([
+      user.facultyId
+        ? db.query.faculties
+            ? db
+                .select()
+                .from(faculties)
+                .where(eq(faculties.id, user.facultyId))
+                .limit(1)
+                .then((r) => r[0] ?? null)
+            : null
+        : null,
+      user.departmentId
+        ? db
+            .select()
+            .from(departments)
+            .where(eq(departments.id, user.departmentId))
+            .limit(1)
+            .then((r) => r[0] ?? null)
+        : null,
+      user.levelId
+        ? db
+            .select()
+            .from(academicLevels)
+            .where(eq(academicLevels.id, user.levelId))
+            .limit(1)
+            .then((r) => r[0] ?? null)
+        : null,
+      hasActiveSubscription(user.id),
+      hasActiveSubscription(user.id).then((ok) =>
+        ok
+          ? getStudentCourses({
+              facultyId: user.facultyId,
+              departmentId: user.departmentId,
+              levelId: user.levelId,
+            })
+          : Promise.resolve([])
       ),
-      orderBy: [desc(subscriptions.activatedAt)],
-    }),
-  ]);
+      getRecentProgress(user.id, 5),
+    ]);
 
-  const hasActiveSubscription = !!activeSubscription;
+  // Fix faculty fetch without relying on query API
+  const facultyRow = user.facultyId
+    ? (
+        await db
+          .select()
+          .from(faculties)
+          .where(eq(faculties.id, user.facultyId))
+          .limit(1)
+      )[0]
+    : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      {/* Welcome */}
       <div className="mb-8">
         <h1 className="text-2xl font-semibold tracking-tight">
           Welcome back, {displayName}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {[faculty?.name, department?.name, level?.name]
+          {[facultyRow?.name, department?.name, level?.name]
             .filter(Boolean)
             .join(" · ") || "Academic profile"}
         </p>
       </div>
 
-      {/* Subscription banner */}
-      {!hasActiveSubscription && (
+      {!entitled && (
         <div className="mb-6 rounded-lg border border-warning/30 bg-amber-50 px-4 py-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -76,15 +109,12 @@ export default async function StudentDashboardPage() {
               </p>
             </div>
             <Link href="/subscription">
-              <Button size="sm" variant="default">
-                Activate access
-              </Button>
+              <Button size="sm">Activate access</Button>
             </Link>
           </div>
         </div>
       )}
 
-      {/* Overview cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -94,9 +124,11 @@ export default async function StudentDashboardPage() {
             <BookOpen className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">—</p>
+            <p className="text-2xl font-semibold">
+              {entitled ? courses.length : "—"}
+            </p>
             <p className="text-xs text-muted-foreground">
-              {hasActiveSubscription ? "Loading…" : "Requires subscription"}
+              {entitled ? "For your department" : "Requires subscription"}
             </p>
           </CardContent>
         </Card>
@@ -109,7 +141,9 @@ export default async function StudentDashboardPage() {
             <ClipboardList className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">0</p>
+            <p className="text-2xl font-semibold">
+              {recent.filter((r) => r.isCompleted).length}
+            </p>
           </CardContent>
         </Card>
 
@@ -122,6 +156,7 @@ export default async function StudentDashboardPage() {
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-semibold">0</p>
+            <p className="text-xs text-muted-foreground">Coming in next phase</p>
           </CardContent>
         </Card>
 
@@ -135,49 +170,103 @@ export default async function StudentDashboardPage() {
           <CardContent>
             <p
               className={`text-2xl font-semibold ${
-                hasActiveSubscription ? "text-success" : "text-muted-foreground"
+                entitled ? "text-success" : "text-muted-foreground"
               }`}
             >
-              {hasActiveSubscription ? "Active" : "Inactive"}
+              {entitled ? "Active" : "Inactive"}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Quick actions / continue learning */}
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Continue learning</CardTitle>
-            <CardDescription>
-              Resume where you left off or browse your courses.
-            </CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Continue learning</CardTitle>
+              <CardDescription>Recently accessed topics</CardDescription>
+            </div>
+            <Link href="/courses">
+              <Button variant="ghost" size="sm">
+                All courses
+              </Button>
+            </Link>
           </CardHeader>
           <CardContent>
-            {hasActiveSubscription ? (
+            {recent.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Course library and progress tracking will appear here once courses are
-                published for your department.
+                {entitled
+                  ? "Open a course to start studying. Your recent topics will appear here."
+                  : "Activate your subscription to access lecture summaries."}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                Activate your subscription to access lecture summaries and practice
-                questions.
-              </p>
+              <ul className="space-y-2">
+                {recent.map((item) => (
+                  <li key={item.topicId}>
+                    <Link
+                      href={`/topics/${item.topicId}`}
+                      className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-secondary"
+                    >
+                      {item.isCompleted ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                      ) : (
+                        <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">
+                          {item.topicTitle}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.courseCode}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent activity</CardTitle>
-            <CardDescription>Your latest CBT and study activity.</CardDescription>
+            <CardTitle>Your courses</CardTitle>
+            <CardDescription>
+              {entitled
+                ? `${courses.length} course${courses.length === 1 ? "" : "s"} available`
+                : "Requires active subscription"}
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">
-              No activity yet. Complete a topic or take a practice test to see your
-              history here.
-            </p>
+            {!entitled ? (
+              <p className="text-sm text-muted-foreground">
+                Activate access to see courses for your department.
+              </p>
+            ) : courses.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No courses published for your department yet.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {courses.slice(0, 5).map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/courses/${c.id}`}
+                      className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-secondary"
+                    >
+                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs">
+                        {c.code}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                        {c.title}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardContent>
         </Card>
       </div>
