@@ -7,6 +7,7 @@ import { getTopicForStudent, recordTopicAccess } from "@/services/learning";
 import { MarkCompleteButton } from "@/components/learning/mark-complete-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 type Props = { params: Promise<{ topicId: string }> };
 
@@ -79,16 +80,18 @@ export default async function TopicPage({ params }: Props) {
         </Card>
       )}
 
-      {/* Practice CTA placeholder */}
+      {/* Practice CTA */}
       <Card className="mt-6">
         <CardContent className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-medium">Practice questions</p>
             <p className="text-sm text-muted-foreground">
-              Topic-based CBT practice will be available in the next phase.
+              Test yourself on this topic with multiple-choice practice.
             </p>
           </div>
-          <ButtonDisabled />
+          <Link href={`/practice/${topic.id}`}>
+            <Button size="sm">Start practice</Button>
+          </Link>
         </CardContent>
       </Card>
 
@@ -118,17 +121,5 @@ export default async function TopicPage({ params }: Props) {
         )}
       </div>
     </div>
-  );
-}
-
-function ButtonDisabled() {
-  return (
-    <button
-      type="button"
-      disabled
-      className="inline-flex h-9 items-center justify-center rounded-md bg-secondary px-4 text-sm font-medium text-muted-foreground opacity-60"
-    >
-      Coming soon
-    </button>
   );
 }

@@ -1,0 +1,317 @@
+import { eq, and, asc, inArray, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import {
+  questions,
+  questionOptions,
+  questionAttempts,
+  questionAttemptAnswers,
+  topics,
+  courses,
+} from "@/database/schema";
+import { createId } from "@/lib/utils/id";
+
+/** Questions for practice — never includes isCorrect for the client before submit */
+export async function getPracticeQuestions(topicId: string, limit = 20) {
+  const rows = await db
+    .select({
+      id: questions.id,
+      questionText: questions.questionText,
+      difficulty: questions.difficulty,
+      source: questions.source,
+    })
+    .from(questions)
+    .where(
+      and(eq(questions.topicId, topicId), eq(questions.status, "PUBLISHED"))
+    )
+    .orderBy(asc(questions.createdAt))
+    .limit(limit);
+
+  if (rows.length === 0) return [];
+
+  const qIds = rows.map((q) => q.id);
+  const options = await db
+    .select({
+      id: questionOptions.id,
+      questionId: questionOptions.questionId,
+      optionText: questionOptions.optionText,
+      order: questionOptions.order,
+    })
+    .from(questionOptions)
+    .where(inArray(questionOptions.questionId, qIds))
+    .orderBy(asc(questionOptions.order));
+
+  return rows.map((q) => ({
+    ...q,
+    options: options
+      .filter((o) => o.questionId === q.id)
+      .map((o) => ({ id: o.id, optionText: o.optionText, order: o.order })),
+  }));
+}
+
+export async function getTopicMeta(topicId: string) {
+  const [row] = await db
+    .select({
+      id: topics.id,
+      title: topics.title,
+      courseId: topics.courseId,
+      courseCode: courses.code,
+      courseTitle: courses.title,
+    })
+    .from(topics)
+    .innerJoin(courses, eq(topics.courseId, courses.id))
+    .where(eq(topics.id, topicId))
+    .limit(1);
+  return row ?? null;
+}
+
+type AnswerMap = Record<string, string>; // questionId -> optionId
+
+/**
+ * Server-side scoring. Correct answers never leave the server until after submit.
+ */
+export async function submitPracticeAttempt(params: {
+  userId: string;
+  topicId: string;
+  courseId: string | null;
+  answers: AnswerMap;
+  questionIds: string[];
+  timeSpentSeconds: number;
+}) {
+  const { userId, topicId, courseId, answers, questionIds, timeSpentSeconds } =
+    params;
+
+  if (questionIds.length === 0) {
+    throw new Error("No questions in attempt");
+  }
+
+  // Load correct options for these questions only
+  const correctRows = await db
+    .select({
+      questionId: questionOptions.questionId,
+      optionId: questionOptions.id,
+      explanation: questions.explanation,
+    })
+    .from(questionOptions)
+    .innerJoin(questions, eq(questionOptions.questionId, questions.id))
+    .where(
+      and(
+        inArray(questionOptions.questionId, questionIds),
+        eq(questionOptions.isCorrect, true)
+      )
+    );
+
+  const correctByQuestion = new Map(
+    correctRows.map((r) => [r.questionId, r.optionId])
+  );
+  const explanationByQuestion = new Map(
+    correctRows.map((r) => [r.questionId, r.explanation])
+  );
+
+  let correctCount = 0;
+  let incorrectCount = 0;
+  let unansweredCount = 0;
+
+  const graded: {
+    questionId: string;
+    selectedOptionId: string | null;
+    isCorrect: boolean | null;
+  }[] = [];
+
+  for (const qId of questionIds) {
+    const selected = answers[qId] ?? null;
+    const correctOpt = correctByQuestion.get(qId) ?? null;
+
+    if (!selected) {
+      unansweredCount++;
+      graded.push({
+        questionId: qId,
+        selectedOptionId: null,
+        isCorrect: null,
+      });
+    } else if (correctOpt && selected === correctOpt) {
+      correctCount++;
+      graded.push({
+        questionId: qId,
+        selectedOptionId: selected,
+        isCorrect: true,
+      });
+    } else {
+      incorrectCount++;
+      graded.push({
+        questionId: qId,
+        selectedOptionId: selected,
+        isCorrect: false,
+      });
+    }
+  }
+
+  const total = questionIds.length;
+  const scorePercentage =
+    total > 0 ? Math.round((correctCount / total) * 1000) / 10 : 0;
+
+  const attemptId = createId("att");
+
+  await db.insert(questionAttempts).values({
+    id: attemptId,
+    userId,
+    courseId: courseId ?? null,
+    topicId,
+    totalQuestions: total,
+    correctCount,
+    incorrectCount,
+    unansweredCount,
+    scorePercentage,
+    timeSpentSeconds,
+    startedAt: new Date(Date.now() - timeSpentSeconds * 1000),
+    submittedAt: new Date(),
+  });
+
+  if (graded.length > 0) {
+    await db.insert(questionAttemptAnswers).values(
+      graded.map((g) => ({
+        id: createId("ans"),
+        attemptId,
+        questionId: g.questionId,
+        selectedOptionId: g.selectedOptionId,
+        isCorrect: g.isCorrect,
+        answeredAt: g.selectedOptionId ? new Date() : null,
+      }))
+    );
+  }
+
+  // Build result detail (now safe to include correctness + explanations)
+  const questionRows = await db
+    .select({
+      id: questions.id,
+      questionText: questions.questionText,
+      explanation: questions.explanation,
+    })
+    .from(questions)
+    .where(inArray(questions.id, questionIds));
+
+  const allOptions = await db
+    .select({
+      id: questionOptions.id,
+      questionId: questionOptions.questionId,
+      optionText: questionOptions.optionText,
+      isCorrect: questionOptions.isCorrect,
+      order: questionOptions.order,
+    })
+    .from(questionOptions)
+    .where(inArray(questionOptions.questionId, questionIds))
+    .orderBy(asc(questionOptions.order));
+
+  const details = questionRows.map((q) => {
+    const g = graded.find((x) => x.questionId === q.id);
+    return {
+      questionId: q.id,
+      questionText: q.questionText,
+      explanation: q.explanation,
+      selectedOptionId: g?.selectedOptionId ?? null,
+      isCorrect: g?.isCorrect ?? null,
+      options: allOptions
+        .filter((o) => o.questionId === q.id)
+        .map((o) => ({
+          id: o.id,
+          optionText: o.optionText,
+          isCorrect: o.isCorrect,
+        })),
+    };
+  });
+
+  return {
+    attemptId,
+    totalQuestions: total,
+    correctCount,
+    incorrectCount,
+    unansweredCount,
+    scorePercentage,
+    timeSpentSeconds,
+    details,
+  };
+}
+
+export async function getAttemptResult(attemptId: string, userId: string) {
+  const [attempt] = await db
+    .select()
+    .from(questionAttempts)
+    .where(
+      and(
+        eq(questionAttempts.id, attemptId),
+        eq(questionAttempts.userId, userId)
+      )
+    )
+    .limit(1);
+
+  if (!attempt) return null;
+
+  const answers = await db
+    .select()
+    .from(questionAttemptAnswers)
+    .where(eq(questionAttemptAnswers.attemptId, attemptId));
+
+  const qIds = answers.map((a) => a.questionId);
+  if (qIds.length === 0) {
+    return { attempt, details: [] as const };
+  }
+
+  const questionRows = await db
+    .select({
+      id: questions.id,
+      questionText: questions.questionText,
+      explanation: questions.explanation,
+    })
+    .from(questions)
+    .where(inArray(questions.id, qIds));
+
+  const allOptions = await db
+    .select({
+      id: questionOptions.id,
+      questionId: questionOptions.questionId,
+      optionText: questionOptions.optionText,
+      isCorrect: questionOptions.isCorrect,
+    })
+    .from(questionOptions)
+    .where(inArray(questionOptions.questionId, qIds));
+
+  const details = questionRows.map((q) => {
+    const a = answers.find((x) => x.questionId === q.id);
+    return {
+      questionId: q.id,
+      questionText: q.questionText,
+      explanation: q.explanation,
+      selectedOptionId: a?.selectedOptionId ?? null,
+      isCorrect: a?.isCorrect ?? null,
+      options: allOptions
+        .filter((o) => o.questionId === q.id)
+        .map((o) => ({
+          id: o.id,
+          optionText: o.optionText,
+          isCorrect: o.isCorrect,
+        })),
+    };
+  });
+
+  return { attempt, details };
+}
+
+export async function getUserTopicAttempts(userId: string, topicId: string) {
+  return db
+    .select({
+      id: questionAttempts.id,
+      scorePercentage: questionAttempts.scorePercentage,
+      correctCount: questionAttempts.correctCount,
+      totalQuestions: questionAttempts.totalQuestions,
+      submittedAt: questionAttempts.submittedAt,
+      timeSpentSeconds: questionAttempts.timeSpentSeconds,
+    })
+    .from(questionAttempts)
+    .where(
+      and(
+        eq(questionAttempts.userId, userId),
+        eq(questionAttempts.topicId, topicId)
+      )
+    )
+    .orderBy(sql`${questionAttempts.submittedAt} desc`)
+    .limit(10);
+}
