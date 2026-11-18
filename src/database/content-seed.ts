@@ -480,7 +480,352 @@ Key Examination Points
 
   console.log("✓ BIO101 topics (Cell, Evolution) + questions");
   console.log("✓ CHM101 topic (Gas Laws) + questions");
-  console.log("Content seed complete.");
+
+// ============================================================
+  // PHY101 – Force and Motion (from Drive: Rx Divine Akpotu notes)
+  // ============================================================
+  await upsertTopic({
+    id: "top_phy101_force",
+    courseId: "crs_phy101",
+    title: "Force and Motion",
+    slug: "force-and-motion",
+    order: 1,
+    description: "Force, contact forces, Newton's laws, mass and weight",
+    estimatedMinutes: 30,
+  });
+
+  await upsertMaterial({
+    id: "mat_phy101_force",
+    topicId: "top_phy101_force",
+    title: "Lecture summary: Force and Motion",
+    content: `FORCE AND MOTION (PHY 101)
+
+Definition of Force
+Force is a push or a pull acting on a body as a result of its interaction with another body. The word force comes from the Latin fortis, meaning strong. The result of interaction between bodies may be deformation (change in size or shape) or acceleration (change in magnitude or direction of velocity).
+
+Types of Force
+1. Contact forces – involve direct physical contact between interacting bodies.
+   Examples (TENF):
+   • Tension – along a rope or string; pulls equally at opposite ends
+   • Elastic force – proportional to extension or compression of a spring (Hooke-type behaviour)
+   • Normal force – acts perpendicular to the surface of contact
+   • Frictional force – acts parallel to the surface, opposing sliding
+
+2. Action-at-a-distance forces (field forces) – no direct physical contact.
+   Examples: gravitational, magnetic, electric forces. Nuclear and weak forces also act without ordinary contact.
+
+Description of a Force
+A complete description of a force includes its magnitude and its direction (line of action). Forces are vector quantities. The resultant of two or more forces is the single force that would produce the same effect.
+
+Newton's Laws of Motion
+
+First Law (Inertia)
+A body remains at rest or in uniform motion in a straight line unless acted upon by a net external force. Every body possesses inertia — the tendency to resist change in its state of motion. Frames of reference in which this law holds are called inertial frames (non-accelerated frames).
+
+Second Law
+The acceleration of a body is proportional to the resultant force acting on it and inversely proportional to its mass:
+  F = ma
+  (or more generally, net force equals rate of change of momentum)
+
+The expression ∫F dt is the impulse of the force. Newton's second law is the fundamental dynamical law used in applications such as the Atwood machine, air-track glider and inclined plane. Free-body diagrams are used to show all external forces and find tension and acceleration.
+
+Third Law
+For every action there is an equal and opposite reaction. Forces always occur in pairs.
+
+Mass and Weight
+• Mass – intrinsic property of a body; quantitative measure of inertia; scalar; does not change with location.
+• Weight – gravitational force on a body (W = mg); vector; depends on local g.
+
+Acceleration due to gravity g is about 9.78–9.82 m/s² on Earth. It varies slightly because the Earth is not a perfect sphere and because of rotation and orbital motion.
+
+Key Examination Points
+• Define force and distinguish contact vs action-at-a-distance forces.
+• State and apply Newton's three laws.
+• Distinguish mass and weight clearly.
+• Use F = ma and free-body diagrams in simple problems.`,
+  });
+
+  await upsertQuestion({
+    id: "q_phy101_f1",
+    courseId: "crs_phy101",
+    topicId: "top_phy101_force",
+    questionText: "Force can be defined as:",
+    explanation: "Force is a push or pull on a body due to interaction with another body.",
+    difficulty: "EASY",
+    options: [
+      { id: "q_phy101_f1a", text: "A push or pull acting on a body due to interaction with another body", correct: true },
+      { id: "q_phy101_f1b", text: "Only the weight of a body", correct: false },
+      { id: "q_phy101_f1c", text: "Energy stored in a spring", correct: false },
+      { id: "q_phy101_f1d", text: "The speed of a moving object", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_phy101_f2",
+    courseId: "crs_phy101",
+    topicId: "top_phy101_force",
+    questionText: "Which of the following is a contact force?",
+    explanation: "Friction requires surfaces in contact. Gravity and magnetism act at a distance.",
+    difficulty: "EASY",
+    options: [
+      { id: "q_phy101_f2a", text: "Gravitational force", correct: false },
+      { id: "q_phy101_f2b", text: "Magnetic force", correct: false },
+      { id: "q_phy101_f2c", text: "Frictional force", correct: true },
+      { id: "q_phy101_f2d", text: "Electric force between distant charges", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_phy101_f3",
+    courseId: "crs_phy101",
+    topicId: "top_phy101_force",
+    questionText: "Newton's second law of motion is commonly written as:",
+    explanation: "Net force equals mass times acceleration: F = ma.",
+    difficulty: "EASY",
+    options: [
+      { id: "q_phy101_f3a", text: "F = mv", correct: false },
+      { id: "q_phy101_f3b", text: "F = ma", correct: true },
+      { id: "q_phy101_f3c", text: "F = mgh", correct: false },
+      { id: "q_phy101_f3d", text: "F = ½mv²", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_phy101_f4",
+    courseId: "crs_phy101",
+    topicId: "top_phy101_force",
+    questionText: "Mass differs from weight because mass is:",
+    explanation: "Mass is an intrinsic scalar measure of inertia and does not depend on location; weight is the gravitational force and varies with g.",
+    difficulty: "MEDIUM",
+    options: [
+      { id: "q_phy101_f4a", text: "A vector that changes with location", correct: false },
+      { id: "q_phy101_f4b", text: "An intrinsic scalar measure of inertia", correct: true },
+      { id: "q_phy101_f4c", text: "Always equal to mg on the Moon", correct: false },
+      { id: "q_phy101_f4d", text: "Measured only in newtons", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_phy101_f5",
+    courseId: "crs_phy101",
+    topicId: "top_phy101_force",
+    questionText: "Newton's third law states that:",
+    explanation: "For every action there is an equal and opposite reaction.",
+    difficulty: "EASY",
+    options: [
+      { id: "q_phy101_f5a", text: "Force is proportional to velocity", correct: false },
+      { id: "q_phy101_f5b", text: "For every action there is an equal and opposite reaction", correct: true },
+      { id: "q_phy101_f5c", text: "Bodies remain at rest forever", correct: false },
+      { id: "q_phy101_f5d", text: "Energy is always conserved in collisions only", correct: false },
+    ],
+  });
+
+  // ============================================================
+  // MTH101 – Sets and Basic Algebra (Elementary Mathematics I)
+  // ============================================================
+  await upsertTopic({
+    id: "top_mth101_sets",
+    courseId: "crs_mth101",
+    title: "Sets and Set Operations",
+    slug: "sets-and-set-operations",
+    order: 1,
+    description: "Definition of sets, types, and operations",
+    estimatedMinutes: 30,
+  });
+
+  await upsertMaterial({
+    id: "mat_mth101_sets",
+    topicId: "top_mth101_sets",
+    title: "Lecture summary: Sets",
+    content: `SETS AND SET OPERATIONS (MTH 101)
+
+Definition
+A set is a well-defined collection of distinct objects. The objects are called elements or members of the set.
+
+Notation
+• Sets are often denoted by capital letters: A, B, C, …
+• Elements are listed in curly braces: A = {1, 2, 3}
+• x ∈ A means x is an element of A
+• x ∉ A means x is not an element of A
+
+Ways of Describing a Set
+1. Roster (listing) method: A = {2, 4, 6, 8}
+2. Set-builder method: A = {x | x is an even integer, 2 ≤ x ≤ 8}
+
+Types of Sets
+• Empty (null) set ∅ — contains no elements
+• Finite set — countable number of elements
+• Infinite set — unlimited number of elements
+• Singleton — exactly one element
+• Universal set U — the reference set containing all elements under discussion
+• Subset — A ⊆ B if every element of A is also in B
+• Proper subset — A ⊂ B if A ⊆ B and A ≠ B
+• Equal sets — same elements
+• Disjoint sets — no elements in common
+
+Set Operations
+• Union: A ∪ B = {x | x ∈ A or x ∈ B}
+• Intersection: A ∩ B = {x | x ∈ A and x ∈ B}
+• Difference: A − B = {x | x ∈ A and x ∉ B}
+• Complement: A′ (or Aᶜ) = {x ∈ U | x ∉ A}
+
+Useful Laws
+• Idempotent: A ∪ A = A, A ∩ A = A
+• Commutative: A ∪ B = B ∪ A, A ∩ B = B ∩ A
+• Associative: (A ∪ B) ∪ C = A ∪ (B ∪ C)
+• Distributive: A ∪ (B ∩ C) = (A ∪ B) ∩ (A ∪ C)
+• De Morgan: (A ∪ B)′ = A′ ∩ B′, (A ∩ B)′ = A′ ∪ B′
+
+Venn diagrams are used to represent relationships between sets visually.
+
+Key Examination Points
+• Use roster and set-builder notation correctly.
+• Compute union, intersection, difference and complement.
+• Apply De Morgan's laws.
+• Interpret simple Venn diagram regions.`,
+  });
+
+  await upsertQuestion({
+    id: "q_mth101_s1",
+    courseId: "crs_mth101",
+    topicId: "top_mth101_sets",
+    questionText: "If A = {1, 2, 3} and B = {2, 3, 4}, then A ∩ B is:",
+    explanation: "Intersection contains elements common to both sets: 2 and 3.",
+    difficulty: "EASY",
+    options: [
+      { id: "q_mth101_s1a", text: "{1, 2, 3, 4}", correct: false },
+      { id: "q_mth101_s1b", text: "{2, 3}", correct: true },
+      { id: "q_mth101_s1c", text: "{1, 4}", correct: false },
+      { id: "q_mth101_s1d", text: "{1, 2, 3}", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_mth101_s2",
+    courseId: "crs_mth101",
+    topicId: "top_mth101_sets",
+    questionText: "The empty set is denoted by:",
+    explanation: "The empty (null) set is written ∅ or {}.",
+    difficulty: "EASY",
+    options: [
+      { id: "q_mth101_s2a", text: "U", correct: false },
+      { id: "q_mth101_s2b", text: "∅", correct: true },
+      { id: "q_mth101_s2c", text: "∈", correct: false },
+      { id: "q_mth101_s2d", text: "⊆", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_mth101_s3",
+    courseId: "crs_mth101",
+    topicId: "top_mth101_sets",
+    questionText: "De Morgan's law states that (A ∪ B)′ equals:",
+    explanation: "The complement of a union is the intersection of the complements: (A ∪ B)′ = A′ ∩ B′.",
+    difficulty: "MEDIUM",
+    options: [
+      { id: "q_mth101_s3a", text: "A′ ∪ B′", correct: false },
+      { id: "q_mth101_s3b", text: "A′ ∩ B′", correct: true },
+      { id: "q_mth101_s3c", text: "A ∩ B", correct: false },
+      { id: "q_mth101_s3d", text: "A ∪ B", correct: false },
+    ],
+  });
+
+  // MTH101 – Algebra and inequalities intro
+  await upsertTopic({
+    id: "top_mth101_algebra",
+    courseId: "crs_mth101",
+    title: "Basic Algebra and Linear Inequalities",
+    slug: "basic-algebra-and-linear-inequalities",
+    order: 2,
+    description: "Algebraic expressions, factorisation, linear inequalities",
+    estimatedMinutes: 30,
+  });
+
+  await upsertMaterial({
+    id: "mat_mth101_algebra",
+    topicId: "top_mth101_algebra",
+    title: "Lecture summary: Basic Algebra",
+    content: `BASIC ALGEBRA AND LINEAR INEQUALITIES (MTH 101)
+
+Algebraic Expressions
+An algebraic expression is a combination of numbers, variables and operations (e.g. 3x + 2, x² − 5x + 6).
+
+Like Terms
+Terms with the same variable factors can be added or subtracted: 3x + 5x = 8x.
+
+Factorisation (common patterns)
+• Common factor: ax + ay = a(x + y)
+• Difference of squares: a² − b² = (a − b)(a + b)
+• Perfect square: a² + 2ab + b² = (a + b)²
+• Quadratic trinomial: x² + (p+q)x + pq = (x + p)(x + q)
+
+Linear Equations in One Variable
+Form: ax + b = 0  ⇒  x = −b/a (a ≠ 0)
+
+Linear Inequalities
+Replace = with <, >, ≤ or ≥.
+Rules:
+• Adding/subtracting the same number from both sides preserves the inequality.
+• Multiplying or dividing both sides by a positive number preserves the inequality.
+• Multiplying or dividing both sides by a negative number reverses the inequality sign.
+
+Example: −2x > 6  ⇒  divide by −2  ⇒  x < −3
+
+Solution sets of inequalities on the real line can be written in interval notation, e.g. x < −3 is (−∞, −3).
+
+Key Examination Points
+• Factorise simple quadratics and differences of squares.
+• Solve linear equations and inequalities carefully (especially sign reversal).
+• Express solution sets in interval or set-builder notation.`,
+  });
+
+  await upsertQuestion({
+    id: "q_mth101_a1",
+    courseId: "crs_mth101",
+    topicId: "top_mth101_algebra",
+    questionText: "Factorise x² − 9:",
+    explanation: "Difference of squares: x² − 9 = x² − 3² = (x − 3)(x + 3).",
+    difficulty: "EASY",
+    options: [
+      { id: "q_mth101_a1a", text: "(x − 9)(x + 1)", correct: false },
+      { id: "q_mth101_a1b", text: "(x − 3)(x + 3)", correct: true },
+      { id: "q_mth101_a1c", text: "(x − 3)²", correct: false },
+      { id: "q_mth101_a1d", text: "x(x − 9)", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_mth101_a2",
+    courseId: "crs_mth101",
+    topicId: "top_mth101_algebra",
+    questionText: "When both sides of an inequality are multiplied by a negative number, the inequality sign:",
+    explanation: "Multiplying or dividing an inequality by a negative number reverses the inequality sign.",
+    difficulty: "MEDIUM",
+    options: [
+      { id: "q_mth101_a2a", text: "Stays the same", correct: false },
+      { id: "q_mth101_a2b", text: "Is reversed", correct: true },
+      { id: "q_mth101_a2c", text: "Becomes an equality", correct: false },
+      { id: "q_mth101_a2d", text: "Is removed", correct: false },
+    ],
+  });
+
+  await upsertQuestion({
+    id: "q_mth101_a3",
+    courseId: "crs_mth101",
+    topicId: "top_mth101_algebra",
+    questionText: "Solve 2x + 4 = 10:",
+    explanation: "2x + 4 = 10 ⇒ 2x = 6 ⇒ x = 3.",
+    difficulty: "EASY",
+    options: [
+      { id: "q_mth101_a3a", text: "x = 3", correct: true },
+      { id: "q_mth101_a3b", text: "x = 7", correct: false },
+      { id: "q_mth101_a3c", text: "x = 2", correct: false },
+      { id: "q_mth101_a3d", text: "x = −3", correct: false },
+    ],
+  });
+
+  console.log("✓ PHY101 topic (Force and Motion) + questions");
+  console.log("✓ MTH101 topics (Sets, Algebra) + questions");
 }
 
 seedFirstSemesterContent()
