@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Pacify" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pacify_background</item>
+        <item name="android:colorPrimary">@color/pacify_primary</item>
+        <item name="android:colorAccent">@color/pacify_primary</item>
+        <item name="android:statusBarColor">@color/pacify_primary</item>
+    </style>
+</resources>

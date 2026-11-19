@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">PACIFY</string>
+    <!-- PACIFY design tokens from src/app/globals.css -->
+    <color name="pacify_primary">#14532D</color>
+    <color name="pacify_primary_hover">#166534</color>
+    <color name="pacify_primary_muted">#DCFCE7</color>
+    <color name="pacify_primary_subtle">#F0FDF4</color>
+    <color name="pacify_background">#F8FAFC</color>
+    <color name="pacify_foreground">#0F172A</color>
+    <color name="pacify_muted_foreground">#64748B</color>
+    <color name="pacify_border">#E2E8F0</color>
+    <color name="pacify_success">#15803D</color>
+    <color name="pacify_warning">#D97706</color>
+    <color name="pacify_destructive">#DC2626</color>
+</resources>
