@@ -7,6 +7,8 @@ import {
   generateActivationCodes,
   getActiveSemester,
 } from "@/services/subscriptions";
+import { rateLimit } from "@/lib/security/rate-limit";
+import { writeAuditLog } from "@/lib/security/audit";
 
 const schema = z.object({
   quantity: z.coerce.number().int().min(1).max(200),
@@ -25,6 +27,15 @@ export async function generateCodesAction(
   formData: FormData
 ): Promise<GenerateCodesState> {
   const admin = await requireAdmin();
+
+  const rl = rateLimit({
+    key: `gen-codes:${admin.id}`,
+    limit: 20,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (!rl.ok) {
+    return { error: "Rate limit exceeded. Try again later." };
+  }
 
   const parsed = schema.safeParse({
     quantity: formData.get("quantity"),
@@ -48,6 +59,14 @@ export async function generateCodesAction(
       quantity: parsed.data.quantity,
       createdBy: admin.id,
       notes: parsed.data.notes,
+    });
+
+    await writeAuditLog({
+      actorId: admin.id,
+      action: "GENERATE_ACTIVATION_CODES",
+      entityType: "activation_code_batch",
+      entityId: batchId,
+      details: { quantity: codes.length, semesterId: semester.id },
     });
 
     revalidatePath("/admin/codes");
