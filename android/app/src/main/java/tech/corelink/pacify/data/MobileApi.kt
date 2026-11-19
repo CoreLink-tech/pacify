@@ -14,10 +14,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Blank-configured lenient JSON for API responses (unknown fields ignored). */
-val ApiJson = Json { ignoreUnknownKeys = true; isLenient = true; coerceInput = true }
+val ApiJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /** Backend error envelope returned by src/app/api/mobile routes. */
-data class ApiException(val status: Int, val code: String?, val message: String) :
+class ApiException(val status: Int, val code: String?, override val message: String) :
     Exception(message)
 
 private fun JsonElement.str(): String? = (this as? JsonPrimitive)?.contentOrNull
@@ -54,21 +54,21 @@ fun parseMe(json: String): MeResponse {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     val u = o["user"]?.jsonObject
     val user = ApiUser(
-        id = u?.get("id").str() ?: "", email = u?.get("email").str() ?: "",
-        firstName = u?.get("firstName").str(), lastName = u?.get("lastName").str(),
-        imageUrl = u?.get("imageUrl").str(), role = u?.get("role").str(),
-        facultyId = u?.get("facultyId").str(), departmentId = u?.get("departmentId").str(),
-        levelId = u?.get("levelId").str(),
-        onboardingCompleted = u?.get("onboardingCompleted").bool() ?: false,
-        isActive = u?.get("isActive").bool() ?: true
+        id = u?.get("id")?.str() ?: "", email = u?.get("email")?.str() ?: "",
+        firstName = u?.get("firstName")?.str(), lastName = u?.get("lastName")?.str(),
+        imageUrl = u?.get("imageUrl")?.str(), role = u?.get("role")?.str(),
+        facultyId = u?.get("facultyId")?.str(), departmentId = u?.get("departmentId")?.str(),
+        levelId = u?.get("levelId")?.str(),
+        onboardingCompleted = u?.get("onboardingCompleted")?.bool() ?: false,
+        isActive = u?.get("isActive")?.bool() ?: true
     )
     fun semester(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let {
-        SemesterInfo(it["id"].str() ?: "", it["name"].str(), it["code"].str(), it["priceNaira"].num())
+        SemesterInfo(it["id"]?.str() ?: "", it["name"]?.str(), it["code"]?.str(), it["priceNaira"]?.num())
     }
     fun sub(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let {
-        SubscriptionInfo(it["id"].str() ?: "", it["status"].str(), it["activatedAt"].str())
+        SubscriptionInfo(it["id"]?.str() ?: "", it["status"]?.str(), it["activatedAt"]?.str())
     }
-    return MeResponse(user, o["entitled"].bool() ?: false, semester(o["semester"]), sub(o["subscription"]))
+    return MeResponse(user, o["entitled"]?.bool() ?: false, semester(o["semester"]), sub(o["subscription"]))
 }
 
 /** Parses GET /api/mobile/onboarding (POST response {user}). */
@@ -76,11 +76,11 @@ fun parseOnboardingUser(json: String): ApiUser {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     val u = (o["user"] ?: o).jsonObject
     return ApiUser(
-        id = u["id"].str() ?: "", email = u["email"].str() ?: "",
-        firstName = u["firstName"].str(), lastName = u["lastName"].str(), imageUrl = u["imageUrl"].str(),
-        role = u["role"].str(), facultyId = u["facultyId"].str(), departmentId = u["departmentId"].str(),
-        levelId = u["levelId"].str(), onboardingCompleted = u["onboardingCompleted"].bool() ?: false,
-        isActive = u["isActive"].bool() ?: true
+        id = u["id"]?.str() ?: "", email = u["email"]?.str() ?: "",
+        firstName = u["firstName"]?.str(), lastName = u["lastName"]?.str(), imageUrl = u["imageUrl"]?.str(),
+        role = u["role"]?.str(), facultyId = u["facultyId"]?.str(), departmentId = u["departmentId"]?.str(),
+        levelId = u["levelId"]?.str(), onboardingCompleted = u["onboardingCompleted"]?.bool() ?: false,
+        isActive = u["isActive"]?.bool() ?: true
     )
 }
 
@@ -93,7 +93,7 @@ fun parseOnboardingOptions(json: String): OnboardingOptions {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     fun list(key: String) = o[key]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        OnboardingOption(ob["id"].str() ?: "", ob["name"].str() ?: "", ob["code"].str(), ob["facultyId"].str())
+        OnboardingOption(ob["id"]?.str() ?: "", ob["name"]?.str() ?: "", ob["code"]?.str(), ob["facultyId"]?.str())
     } ?: emptyList()
     return OnboardingOptions(list("faculties"), list("departments"), list("levels"))
 }
@@ -110,40 +110,40 @@ fun parseDashboard(json: String): DashboardResponse {
     val prof = o["profile"] as? kotlinx.serialization.json.JsonObject
     val courses = o["courses"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        DashboardCourse(ob["id"].str() ?: "", ob["code"].str(), ob["title"].str() ?: "", ob["creditUnits"].num())
+        DashboardApiCourse(ob["id"]?.str() ?: "", ob["code"]?.str(), ob["title"]?.str() ?: "", ob["creditUnits"]?.num())
     } ?: emptyList()
     val recent = o["recentProgress"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        RecentProgress(ob["topicId"].str() ?: "", ob["topicTitle"].str(), ob["courseId"].str(), ob["courseCode"].str(), ob["isCompleted"].bool() ?: false, ob["lastAccessedAt"].str())
+        RecentProgress(ob["topicId"]?.str() ?: "", ob["topicTitle"]?.str(), ob["courseId"]?.str(), ob["courseCode"]?.str(), ob["isCompleted"]?.bool() ?: false, ob["lastAccessedAt"]?.str())
     } ?: emptyList()
-    return DashboardResponse(prof?.get("faculty").str(), prof?.get("department").str(), prof?.get("level").str(), o["entitled"].bool() ?: false, courses, recent)
+    return DashboardResponse(prof?.get("faculty")?.str(), prof?.get("department")?.str(), prof?.get("level")?.str(), o["entitled"]?.bool() ?: false, courses, recent)
 }
 
-data class Course(val id: String, val code: String? = null, val title: String = "", val description: String? = null, val creditUnits: Int? = null, val facultyName: String? = null, val departmentName: String? = null, val levelName: String? = null)
+data class ApiCourse(val id: String, val code: String? = null, val title: String = "", val description: String? = null, val creditUnits: Int? = null, val facultyName: String? = null, val departmentName: String? = null, val levelName: String? = null)
 
-fun parseCourses(json: String): List<Course> {
+fun parseCourses(json: String): List<ApiCourse> {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     return o["courses"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        Course(ob["id"].str() ?: "", ob["code"].str(), ob["title"].str() ?: "", ob["description"].str(), ob["creditUnits"].num(), ob["facultyName"].str(), ob["departmentName"].str(), ob["levelName"].str())
+        ApiCourse(ob["id"]?.str() ?: "", ob["code"]?.str(), ob["title"]?.str() ?: "", ob["description"]?.str(), ob["creditUnits"]?.num(), ob["facultyName"]?.str(), ob["departmentName"]?.str(), ob["levelName"]?.str())
     } ?: emptyList()
 }
 
 data class CourseTopic(val id: String, val title: String = "", val slug: String? = null, val order: Int = 0, val description: String? = null, val status: String? = null, val estimatedMinutes: Int? = null, val isCompleted: Boolean? = null, val lastAccessedAt: String? = null)
-data class CourseDetail(val course: Course, val topics: List<CourseTopic>, val total: Int = 0, val completed: Int = 0, val percent: Int = 0)
+data class CourseDetail(val course: ApiCourse, val topics: List<CourseTopic>, val total: Int = 0, val completed: Int = 0, val percent: Int = 0)
 
 fun parseCourseDetail(json: String): CourseDetail {
     val o = ApiJson.parseToJsonElement(json).jsonObject
-    fun courseOf(el: JsonElement?): Course {
-        val ob = el as? kotlinx.serialization.json.JsonObject ?: return Course("")
-        return Course(ob["id"].str() ?: "", ob["code"].str(), ob["title"].str() ?: "", ob["description"].str(), ob["creditUnits"].num(), ob["facultyName"].str(), ob["departmentName"].str(), ob["levelName"].str())
+    fun courseOf(el: JsonElement?): ApiCourse {
+        val ob = el as? kotlinx.serialization.json.JsonObject ?: return ApiCourse("")
+        return ApiCourse(ob["id"]?.str() ?: "", ob["code"]?.str(), ob["title"]?.str() ?: "", ob["description"]?.str(), ob["creditUnits"]?.num(), ob["facultyName"]?.str(), ob["departmentName"]?.str(), ob["levelName"]?.str())
     }
     val topics = o["topics"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        CourseTopic(ob["id"].str() ?: "", ob["title"].str() ?: "", ob["slug"].str(), ob["order"].num() ?: 0, ob["description"].str(), ob["status"].str(), ob["estimatedMinutes"].num(), ob["isCompleted"].bool(), ob["lastAccessedAt"].str())
+        CourseTopic(ob["id"]?.str() ?: "", ob["title"]?.str() ?: "", ob["slug"]?.str(), ob["order"]?.num() ?: 0, ob["description"]?.str(), ob["status"]?.str(), ob["estimatedMinutes"]?.num(), ob["isCompleted"]?.bool(), ob["lastAccessedAt"]?.str())
     } ?: emptyList()
     val prog = o["progress"] as? kotlinx.serialization.json.JsonObject
-    return CourseDetail(courseOf(o["course"]), topics, prog?.get("total").num() ?: topics.size, prog?.get("completed").num() ?: topics.count { it.isCompleted == true }, prog?.get("percent").num() ?: 0)
+    return CourseDetail(courseOf(o["course"]), topics, prog?.get("total")?.num() ?: topics.size, prog?.get("completed")?.num() ?: topics.count { it.isCompleted == true }, prog?.get("percent")?.num() ?: 0)
 }
 
 data class TopicMaterial(val id: String, val title: String? = null, val content: String? = null, val contentFormat: String? = null, val version: Int? = null)
@@ -153,23 +153,23 @@ fun parseTopic(json: String): TopicDetail {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     fun topicOf(el: JsonElement?): CourseTopic? {
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return null
-        return CourseTopic(ob["id"].str() ?: "", ob["title"].str() ?: "", ob["slug"].str(), ob["order"].num() ?: 0, ob["description"].str(), ob["status"].str(), ob["estimatedMinutes"].num(), null, null)
+        return CourseTopic(ob["id"]?.str() ?: "", ob["title"]?.str() ?: "", ob["slug"]?.str(), ob["order"]?.num() ?: 0, ob["description"]?.str(), ob["status"]?.str(), ob["estimatedMinutes"]?.num(), null, null)
     }
     val t = o["topic"] as? kotlinx.serialization.json.JsonObject
-    val topic = CourseTopic(t?.get("id").str() ?: "", t?.get("title").str() ?: "", t?.get("slug").str(), t?.get("order").num() ?: 0, t?.get("description").str(), t?.get("status").str(), t?.get("estimatedMinutes").num())
+    val topic = CourseTopic(t?.get("id")?.str() ?: "", t?.get("title")?.str() ?: "", t?.get("slug")?.str(), t?.get("order")?.num() ?: 0, t?.get("description")?.str(), t?.get("status")?.str(), t?.get("estimatedMinutes")?.num())
     val m = o["material"] as? kotlinx.serialization.json.JsonObject
-    val material = m?.let { TopicMaterial(it["id"].str() ?: "", it["title"].str(), it["content"].str(), it["contentFormat"].str(), it["version"].num()) }
+    val material = m?.let { TopicMaterial(it["id"]?.str() ?: "", it["title"]?.str(), it["content"]?.str(), it["contentFormat"]?.str(), it["version"]?.num()) }
     val prog = o["progress"] as? kotlinx.serialization.json.JsonObject
-    return TopicDetail(topic, material, prog?.get("isCompleted").bool() ?: false, topicOf(o["prev"]), topicOf(o["next"]))
+    return TopicDetail(topic, material, prog?.get("isCompleted")?.bool() ?: false, topicOf(o["prev"]), topicOf(o["next"]))
 }
 
-data class Exam(val id: String, val title: String = "", val status: String? = null, val durationMinutes: Int? = null, val timeLimitMinutes: Int? = null, val totalQuestions: Int? = null, val attemptsUsed: Int? = null, val inProgressAttemptId: String? = null)
+data class ApiExam(val id: String, val title: String = "", val status: String? = null, val durationMinutes: Int? = null, val timeLimitMinutes: Int? = null, val totalQuestions: Int? = null, val attemptsUsed: Int? = null, val inProgressAttemptId: String? = null)
 
-fun parseExams(json: String): List<Exam> {
+fun parseExams(json: String): List<ApiExam> {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     return o["exams"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        Exam(ob["id"].str() ?: "", ob["title"].str() ?: "", ob["status"].str(), ob["durationMinutes"].num(), ob["timeLimitMinutes"].num(), ob["totalQuestions"].num(), ob["attemptsUsed"].num(), ob["inProgressAttemptId"].str())
+        ApiExam(ob["id"]?.str() ?: "", ob["title"]?.str() ?: "", ob["status"]?.str(), ob["durationMinutes"]?.num(), ob["timeLimitMinutes"]?.num(), ob["totalQuestions"]?.num(), ob["attemptsUsed"]?.num(), ob["inProgressAttemptId"]?.str())
     } ?: emptyList()
 }
 
@@ -181,14 +181,14 @@ data class ExamStart(val attempt: ExamAttempt, val questions: List<ExamQuestion>
 fun parseExamStart(json: String): ExamStart {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     val a = o["attempt"] as? kotlinx.serialization.json.JsonObject
-    val attempt = ExamAttempt(a?.get("id").str() ?: "", a?.get("startedAt").str(), a?.get("deadlineAt").str(), a?.get("totalQuestions").num())
+    val attempt = ExamAttempt(a?.get("id")?.str() ?: "", a?.get("startedAt")?.str(), a?.get("deadlineAt")?.str(), a?.get("totalQuestions")?.num())
     val questions = o["questions"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
         val opts = ob["options"]?.jsonArray?.mapNotNull { oe ->
             val oo = oe as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-            ExamOption(oo["id"].str() ?: "", oo["optionText"].str() ?: "", oo["order"].num() ?: 0)
+            ExamOption(oo["id"]?.str() ?: "", oo["optionText"]?.str() ?: "", oo["order"]?.num() ?: 0)
         } ?: emptyList()
-        ExamQuestion(ob["id"].str() ?: "", ob["questionText"].str() ?: "", ob["difficulty"].str(), ob["order"].num() ?: 0, opts)
+        ExamQuestion(ob["id"]?.str() ?: "", ob["questionText"]?.str() ?: "", ob["difficulty"]?.str(), ob["order"]?.num() ?: 0, opts)
     } ?: emptyList()
     return ExamStart(attempt, questions)
 }
@@ -213,7 +213,7 @@ fun parseExamHistory(json: String): List<ExamHistoryItem> {
     val o = ApiJson.parseToJsonElement(json).jsonObject
     return o["history"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        ExamHistoryItem(ob["attemptId"].str() ?: ob["id"].str(), ob["examId"]?.str() ?: ob["examinationId"].str(), ob["examTitle"].str(), ob["status"].str(), (ob["percentage"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull(), ob["correctCount"].num(), ob["totalQuestions"].num(), ob["submittedAt"].str())
+        ExamHistoryItem(ob["attemptId"]?.str() ?: ob["id"]?.str(), ob["examId"]?.str() ?: ob["examinationId"]?.str(), ob["examTitle"]?.str(), ob["status"]?.str(), (ob["percentage"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull(), ob["correctCount"]?.num(), ob["totalQuestions"]?.num(), ob["submittedAt"]?.str())
     } ?: emptyList()
 }
 
@@ -221,7 +221,7 @@ data class SubscriptionState(val entitled: Boolean, val semester: SemesterInfo?,
 
 fun parseSubscription(json: String): SubscriptionState {
     val o = ApiJson.parseToJsonElement(json).jsonObject
-    fun sem(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let { SemesterInfo(it["id"].str() ?: "", it["name"].str(), it["code"].str(), it["priceNaira"].num()) }
-    fun sub(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let { SubscriptionInfo(it["id"].str() ?: "", it["status"].str(), it["activatedAt"].str()) }
-    return SubscriptionState(o["entitled"].bool() ?: false, sem(o["semester"]), sub(o["subscription"]))
+    fun sem(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let { SemesterInfo(it["id"]?.str() ?: "", it["name"]?.str(), it["code"]?.str(), it["priceNaira"]?.num()) }
+    fun sub(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let { SubscriptionInfo(it["id"]?.str() ?: "", it["status"]?.str(), it["activatedAt"]?.str()) }
+    return SubscriptionState(o["entitled"]?.bool() ?: false, sem(o["semester"]), sub(o["subscription"]))
 }

@@ -23,11 +23,11 @@ class MobileApiClient(
     suspend fun onboardingOptions(): OnboardingOptions = get("/api/mobile/onboarding/options", ::parseOnboardingOptions)
     suspend fun completeOnboarding(body: JsonObject): ApiUser = post("/api/mobile/onboarding", body, ::parseOnboardingUser)
     suspend fun dashboard(): DashboardResponse = get("/api/mobile/dashboard", ::parseDashboard)
-    suspend fun courses(): List<Course> = get("/api/mobile/courses", ::parseCourses)
+    suspend fun courses(): List<ApiCourse> = get("/api/mobile/courses", ::parseCourses)
     suspend fun courseDetail(id: String): CourseDetail = get("/api/mobile/courses/$id", ::parseCourseDetail)
     suspend fun topic(id: String): TopicDetail = get("/api/mobile/topics/$id", ::parseTopic)
     suspend fun completeTopic(id: String) = postJson("/api/mobile/topics/$id/complete", "{}")
-    suspend fun exams(): List<Exam> = get("/api/mobile/exams", ::parseExams)
+    suspend fun exams(): List<ApiExam> = get("/api/mobile/exams", ::parseExams)
     suspend fun startExam(examId: String): ExamStart = post("/api/mobile/exams/attempts", JsonObject(mapOf("examId" to JsonPrimitive(examId))), ::parseExamStart)
     suspend fun submitExam(attemptId: String, answers: Map<String, String>, auto: Boolean = false): AttemptResult {
         val ans = JsonObject(answers.mapValues { JsonPrimitive(it.value) })
