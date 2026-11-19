@@ -48,7 +48,21 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {publishableKey ? (
-          <ClerkProvider publishableKey={publishableKey}>{children}</ClerkProvider>
+          <ClerkProvider
+            publishableKey={publishableKey}
+            appearance={{
+              // Required for Tailwind CSS v4 so Clerk styles are not overridden / blank
+              cssLayerName: "clerk",
+              variables: {
+                colorPrimary: "#14532d",
+                colorBackground: "#ffffff",
+                colorText: "#0f172a",
+                borderRadius: "0.5rem",
+              },
+            }}
+          >
+            {children}
+          </ClerkProvider>
         ) : (
           children
         )}

@@ -1,3 +1,6 @@
+/* Clerk + Tailwind v4: place clerk layer so its styles are not overridden */
+@layer theme, base, clerk, components, utilities;
+
 @import "tailwindcss";
 
 /* ============================================================
