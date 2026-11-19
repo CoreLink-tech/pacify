@@ -18,10 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.BookOpen
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ClipboardCheck
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Button
@@ -146,8 +146,8 @@ private fun Features() {
         Text("A serious academic toolkit designed for university-level study and examination practice.", fontSize = 15.sp, color = PacifyMutedForeground, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(24.dp))
         val features = listOf(
-            Feature(Icons.Filled.BookOpen, "Lecture summaries", "Clear, structured topic summaries with key concepts, definitions and examination points."),
-            Feature(Icons.Filled.ClipboardCheck, "Topic practice", "Practise questions organised by course and topic. Instant scoring with explanations."),
+            Feature(Icons.Filled.MenuBook, "Lecture summaries", "Clear, structured topic summaries with key concepts, definitions and examination points."),
+            Feature(Icons.Filled.Assignment, "Topic practice", "Practise questions organised by course and topic. Instant scoring with explanations."),
             Feature(Icons.Filled.Timer, "Timed mock exams", "Formal examinations with timers, automatic submission and detailed results."),
             Feature(Icons.Filled.TrendingUp, "Performance tracking", "Track progress across topics and see where to focus next."),
             Feature(Icons.Filled.CheckCircle, "Instant feedback", "Scoring with explanations so you learn from every question."),
