@@ -29,6 +29,11 @@ android {
             "CLERK_PUBLISHABLE_KEY",
             "\"" + manifestPlaceholders["clerkPublishableKey"] + "\""
         )
+        buildConfigField(
+            "String",
+            "API_BASE_URL",
+            "\"" + (project.findProperty("apiBaseUrl") ?: System.getenv("NEXT_PUBLIC_APP_URL") ?: "https://pacify.vercel.app") + "\""
+        )
     }
 
     buildTypes {
@@ -71,6 +76,8 @@ dependencies {
 
     // Clerk Android SDK: same provider as the web app (@clerk/nextjs).
     implementation("com.clerk:clerk-android-api:1.4.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
