@@ -52,6 +52,7 @@ android {
         buildConfig = true
     }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    // Kotlin 2.4 compose plugin handles compiler extension; legacy key above is for AGP 8.13 compatibility.
 }
 
 dependencies {
