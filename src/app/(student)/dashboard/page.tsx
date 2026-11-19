@@ -10,10 +10,11 @@ import {
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { hasActiveSubscription } from "@/lib/auth/subscription";
-import { getStudentCourses, getRecentProgress } from "@/services/learning";
-import { db } from "@/lib/db";
-import { faculties, departments, academicLevels } from "@/database/schema";
-import { eq } from "drizzle-orm";
+import {
+  getStudentCourses,
+  getRecentProgress,
+  getAcademicLabels,
+} from "@/services/learning";
 import {
   Card,
   CardContent,
@@ -31,57 +32,20 @@ export default async function StudentDashboardPage() {
   const displayName =
     [user.firstName, user.lastName].filter(Boolean).join(" ") || "Student";
 
-  const [faculty, department, level, entitled, courses, recent] =
-    await Promise.all([
-      user.facultyId
-        ? db.query.faculties
-            ? db
-                .select()
-                .from(faculties)
-                .where(eq(faculties.id, user.facultyId))
-                .limit(1)
-                .then((r) => r[0] ?? null)
-            : null
-        : null,
-      user.departmentId
-        ? db
-            .select()
-            .from(departments)
-            .where(eq(departments.id, user.departmentId))
-            .limit(1)
-            .then((r) => r[0] ?? null)
-        : null,
-      user.levelId
-        ? db
-            .select()
-            .from(academicLevels)
-            .where(eq(academicLevels.id, user.levelId))
-            .limit(1)
-            .then((r) => r[0] ?? null)
-        : null,
-      hasActiveSubscription(user.id),
-      hasActiveSubscription(user.id).then((ok) =>
-        ok
-          ? getStudentCourses({
-              facultyId: user.facultyId,
-              departmentId: user.departmentId,
-              levelId: user.levelId,
-            })
-          : Promise.resolve([])
-      ),
-      getRecentProgress(user.id, 5),
-    ]);
-
-  // Fix faculty fetch without relying on query API
-  const facultyRow = user.facultyId
-    ? (
-        await db
-          .select()
-          .from(faculties)
-          .where(eq(faculties.id, user.facultyId))
-          .limit(1)
-      )[0]
-    : null;
+  // One parallel batch. The subscription check is cached per request, and the
+  // course list is fetched alongside it (not after it) so there is no extra
+  // round trip; it is only shown when the student has access.
+  const [labels, entitled, allCourses, recent] = await Promise.all([
+    getAcademicLabels(user.id),
+    hasActiveSubscription(user.id),
+    getStudentCourses({
+      facultyId: user.facultyId,
+      departmentId: user.departmentId,
+      levelId: user.levelId,
+    }),
+    getRecentProgress(user.id, 5),
+  ]);
+  const courses = entitled ? allCourses : [];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -90,7 +54,7 @@ export default async function StudentDashboardPage() {
           Welcome back, {displayName}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {[facultyRow?.name, department?.name, level?.name]
+          {[labels.faculty, labels.department, labels.level]
             .filter(Boolean)
             .join(" · ") || "Academic profile"}
         </p>

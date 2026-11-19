@@ -24,6 +24,11 @@ export const CONTENT_ROLES: UserRole[] = [
 /** Roles that can manage students, subscriptions and codes */
 export const MANAGEMENT_ROLES: UserRole[] = ["SUPER_ADMIN", "ADMIN"];
 
+/** Only the CEO / owner role can see the executive dashboard */
+export function isSuperAdminRole(role: UserRole | null | undefined): boolean {
+  return role === "SUPER_ADMIN";
+}
+
 export function isAdminRole(role: UserRole | null | undefined): boolean {
   return !!role && ADMIN_ROLES.includes(role);
 }

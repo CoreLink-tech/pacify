@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
+import { after } from "next/server";
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { hasActiveSubscription } from "@/lib/auth/subscription";
@@ -17,14 +18,17 @@ export default async function TopicPage({ params }: Props) {
   if (!user) redirect("/sign-in");
   if (!user.onboardingCompleted) redirect("/onboarding");
 
-  const entitled = await hasActiveSubscription(user.id);
+  // Entitlement and content load together. Nothing is rendered until the
+  // entitlement check passes, so running them in parallel leaks nothing.
+  const [entitled, data] = await Promise.all([
+    hasActiveSubscription(user.id),
+    getTopicForStudent(topicId, user.id),
+  ]);
   if (!entitled) redirect("/subscription");
-
-  // Record access (fire-and-forget style; still await for consistency)
-  await recordTopicAccess(user.id, topicId);
-
-  const data = await getTopicForStudent(topicId, user.id);
   if (!data) notFound();
+
+  // Log the visit after the response is sent so it never delays the page.
+  after(() => recordTopicAccess(user.id, topicId));
 
   const { topic, material, progress, prev, next } = data;
   const isCompleted = !!progress?.isCompleted;

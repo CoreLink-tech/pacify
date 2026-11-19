@@ -13,6 +13,7 @@ import {
   CreditCard,
   Settings,
   ClipboardList,
+  TrendingUp,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isAdminRole } from "@/lib/auth/roles";
@@ -50,6 +51,12 @@ export default async function AdminLayout({
   const displayName =
     [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email;
 
+  // The CEO dashboard is owner-only, so only SUPER_ADMIN sees the link.
+  const items =
+    user.role === "SUPER_ADMIN"
+      ? [{ href: "/admin/ceo", label: "CEO dashboard", icon: TrendingUp }, ...navItems]
+      : navItems;
+
   return (
     <div className="flex min-h-screen bg-background">
       {/* Sidebar */}
@@ -67,7 +74,7 @@ export default async function AdminLayout({
         </div>
 
         <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
-          {navItems.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             return (
               <Link
@@ -116,7 +123,7 @@ export default async function AdminLayout({
 
         {/* Mobile nav */}
         <div className="flex gap-1 overflow-x-auto border-b border-border bg-card px-2 py-2 md:hidden">
-          {navItems.slice(0, 6).map((item) => (
+          {items.slice(0, 6).map((item) => (
             <Link
               key={item.href}
               href={item.href}

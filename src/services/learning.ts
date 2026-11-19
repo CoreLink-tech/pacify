@@ -8,6 +8,7 @@ import {
   faculties,
   departments,
   academicLevels,
+  users,
 } from "@/database/schema";
 
 /**
@@ -126,7 +127,7 @@ export async function getTopicForStudent(topicId: string, userId: string) {
 
   if (!topic) return null;
 
-  const materials = await db
+  const materialsQ = db
     .select({
       id: learningMaterials.id,
       title: learningMaterials.title,
@@ -144,7 +145,7 @@ export async function getTopicForStudent(topicId: string, userId: string) {
     .orderBy(desc(learningMaterials.version))
     .limit(1);
 
-  const [progress] = await db
+  const progressQ = db
     .select()
     .from(topicProgress)
     .where(
@@ -153,7 +154,7 @@ export async function getTopicForStudent(topicId: string, userId: string) {
     .limit(1);
 
   // Sibling topics for prev/next navigation
-  const siblings = await db
+  const siblingsQ = db
     .select({
       id: topics.id,
       title: topics.title,
@@ -164,6 +165,15 @@ export async function getTopicForStudent(topicId: string, userId: string) {
       and(eq(topics.courseId, topic.courseId), eq(topics.status, "PUBLISHED"))
     )
     .orderBy(asc(topics.order));
+
+  // These three only need the topic row above, so run them together
+  // (one round trip instead of three in a row).
+  const [materials, progressRows, siblings] = await Promise.all([
+    materialsQ,
+    progressQ,
+    siblingsQ,
+  ]);
+  const progress = progressRows[0];
 
   const idx = siblings.findIndex((s) => s.id === topicId);
   const prev = idx > 0 ? siblings[idx - 1] : null;
@@ -280,4 +290,25 @@ export async function getRecentProgress(userId: string, limit = 5) {
     .where(eq(topicProgress.userId, userId))
     .orderBy(desc(topicProgress.lastAccessedAt))
     .limit(limit);
+}
+
+/**
+ * Faculty / department / level names for a user in one query
+ * (replaces three separate lookups).
+ */
+export async function getAcademicLabels(userId: string) {
+  const [row] = await db
+    .select({
+      faculty: faculties.name,
+      department: departments.name,
+      level: academicLevels.name,
+    })
+    .from(users)
+    .leftJoin(faculties, eq(users.facultyId, faculties.id))
+    .leftJoin(departments, eq(users.departmentId, departments.id))
+    .leftJoin(academicLevels, eq(users.levelId, academicLevels.id))
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  return row ?? { faculty: null, department: null, level: null };
 }
