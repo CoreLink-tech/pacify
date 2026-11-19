@@ -25,10 +25,12 @@ export default clerkConfigured
         }
       },
       {
-        // Enable Frontend API proxy so Clerk uses
-        // https://pacify-jade.vercel.app/__clerk instead of a broken clerk.* subdomain
+        // Proxy the Clerk Frontend API through this app (/__clerk) when
+        // NEXT_PUBLIC_CLERK_PROXY_URL is set. Needed on *.vercel.app, where a
+        // clerk.* CNAME cannot be created. The same env var tells the browser
+        // to use the proxy, so client and server always agree.
         frontendApiProxy: {
-          enabled: true,
+          enabled: Boolean(process.env.NEXT_PUBLIC_CLERK_PROXY_URL),
         },
       }
     )

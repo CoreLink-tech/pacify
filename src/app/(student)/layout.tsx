@@ -55,7 +55,7 @@ export default function StudentLayout({
               </Link>
             </nav>
           </div>
-          <UserButton afterSignOutUrl="/" />
+          <UserButton />
         </div>
       </header>
       <main className="flex-1 bg-background">{children}</main>

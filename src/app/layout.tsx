@@ -50,13 +50,14 @@ export default function RootLayout({
         {publishableKey ? (
           <ClerkProvider
             publishableKey={publishableKey}
+            afterSignOutUrl="/"
             appearance={{
               // Required for Tailwind CSS v4 so Clerk styles are not overridden / blank
               cssLayerName: "clerk",
               variables: {
                 colorPrimary: "#14532d",
                 colorBackground: "#ffffff",
-                colorText: "#0f172a",
+                colorForeground: "#0f172a",
                 borderRadius: "0.5rem",
               },
             }}

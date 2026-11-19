@@ -111,7 +111,7 @@ export default async function AdminLayout({
               {user.role}
             </span>
           </div>
-          <UserButton afterSignOutUrl="/" />
+          <UserButton />
         </header>
 
         {/* Mobile nav */}
