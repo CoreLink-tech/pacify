@@ -48,24 +48,24 @@ import tech.corelink.pacify.ui.theme.PacifyPrimarySubtle
 
 /**
  * Foundation home screen: mirrors the web landing (src/app/page.tsx) hero and
- * feature cards. Static scaffold only; no product screens yet.
+ * feature cards. The primary CTA now opens the offline course library.
  */
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onExploreClick: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        Header()
-        Hero()
+        Header(onExploreClick)
+        Hero(onExploreClick)
         Features()
         FooterNote()
     }
 }
 
 @Composable
-private fun Header() {
+private fun Header(onExploreClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -90,7 +90,7 @@ private fun Header() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Sign in", fontSize = 14.sp, color = PacifyMutedForeground, modifier = Modifier.padding(end = 12.dp))
             Button(
-                onClick = {},
+                onClick = onExploreClick,
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PacifyPrimary)
             ) { Text("Create account", fontSize = 14.sp) }
@@ -99,7 +99,7 @@ private fun Header() {
 }
 
 @Composable
-private fun Hero() {
+private fun Hero(onExploreClick: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -118,7 +118,7 @@ private fun Hero() {
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.Center) {
             Button(
-                onClick = {},
+                onClick = onExploreClick,
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PacifyPrimary)
             ) {
@@ -127,8 +127,8 @@ private fun Hero() {
                 Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(12.dp))
-            OutlinedButton(onClick = {}, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, PacifyBorder)) {
-                Text("Explore features", color = MaterialTheme.colorScheme.onBackground)
+            OutlinedButton(onClick = onExploreClick, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, PacifyBorder)) {
+                Text("Explore the library", color = MaterialTheme.colorScheme.onBackground)
             }
         }
         Spacer(Modifier.height(16.dp))
