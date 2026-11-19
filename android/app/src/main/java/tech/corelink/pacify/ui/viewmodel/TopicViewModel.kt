@@ -14,6 +14,7 @@ import tech.corelink.pacify.data.Catalog
 import tech.corelink.pacify.data.LectureContent
 import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.ProgressStoreDelegate
+import tech.corelink.pacify.data.toDomain
 import tech.corelink.pacify.data.Topic
 import tech.corelink.pacify.data.toDomain
 
@@ -77,7 +78,7 @@ class TopicViewModel(
             try {
                 val detail = client.topic(topicId)
                 remote = RemoteTopic(
-                    topic = detail.toDomain(),
+                    topic = detail.topic.toDomain(courseId = detail.courseId ?: ""),
                     courseCode = detail.courseCode ?: "",
                     courseTitle = detail.courseTitle ?: "",
                     materialTitle = detail.material?.title ?: Catalog.materialTitleFor(topicId),

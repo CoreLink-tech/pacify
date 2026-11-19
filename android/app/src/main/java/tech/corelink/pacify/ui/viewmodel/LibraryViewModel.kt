@@ -15,6 +15,7 @@ import tech.corelink.pacify.data.Course
 import tech.corelink.pacify.data.CourseProgress
 import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.ProgressStoreDelegate
+import tech.corelink.pacify.data.toDomain
 import tech.corelink.pacify.data.progressFor
 
 /**
