@@ -89,7 +89,7 @@ async function upsertQuestion(q: {
   topicId: string;
   questionText: string;
   explanation: string;
-  difficulty?: string;
+  difficulty?: "EASY" | "MEDIUM" | "HARD";
   options: { id: string; text: string; correct: boolean }[];
 }) {
   await db
@@ -100,9 +100,9 @@ async function upsertQuestion(q: {
       topicId: q.topicId,
       questionText: q.questionText,
       explanation: q.explanation,
-      difficulty: q.difficulty ?? "MEDIUM",
-      source: "ADMIN_CREATED",
-      status: "PUBLISHED",
+      difficulty: (q.difficulty ?? "MEDIUM") as "EASY" | "MEDIUM" | "HARD",
+      source: "ADMIN_CREATED" as const,
+      status: "PUBLISHED" as const,
     })
     .onConflictDoNothing();
 
