@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { GraduationCap, LayoutDashboard, BookOpen, ClipboardCheck, CreditCard } from "lucide-react";
+import {
+  GraduationCap,
+  LayoutDashboard,
+  BookOpen,
+  Timer,
+  CreditCard,
+} from "lucide-react";
 
 export default function StudentLayout({
   children,
@@ -34,11 +40,11 @@ export default function StudentLayout({
                 Courses
               </Link>
               <Link
-                href="/practice"
+                href="/exams"
                 className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
-                <ClipboardCheck className="h-4 w-4" />
-                Practice
+                <Timer className="h-4 w-4" />
+                Exams
               </Link>
               <Link
                 href="/subscription"

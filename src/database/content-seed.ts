@@ -824,6 +824,51 @@ Key Examination Points
     ],
   });
 
+
+  // ============================================================
+  // Sample timed mock exam (BIO101 + CHM101 questions)
+  // ============================================================
+  const examQuestionIds = [
+    "q_bio101_cell_1",
+    "q_bio101_cell_2",
+    "q_bio101_cell_3",
+    "q_bio101_evo_1",
+    "q_bio101_evo_2",
+    "q_chm101_gas_1",
+    "q_chm101_gas_2",
+    "q_chm101_gas_3",
+    "q_chm101_gas_4",
+  ];
+
+  await db
+    .insert(schema.examinations)
+    .values({
+      id: "exam_100l_science_mock1",
+      title: "100 Level Science Mock Examination I",
+      courseId: "crs_bio101",
+      instructions:
+        "This is a timed mock exam. Answer all questions. The exam auto-submits when time expires. Passing score is 50%.",
+      durationMinutes: 20,
+      totalQuestions: examQuestionIds.length,
+      passingScore: 50,
+      maxAttempts: 3,
+      status: "PUBLISHED",
+    })
+    .onConflictDoNothing();
+
+  for (let i = 0; i < examQuestionIds.length; i++) {
+    await db
+      .insert(schema.examinationQuestions)
+      .values({
+        id: `eq_mock1_${i + 1}`,
+        examinationId: "exam_100l_science_mock1",
+        questionId: examQuestionIds[i],
+        order: i + 1,
+      })
+      .onConflictDoNothing();
+  }
+  console.log("✓ Sample mock exam (9 questions, 20 min)");
+
   console.log("✓ PHY101 topic (Force and Motion) + questions");
   console.log("✓ MTH101 topics (Sets, Algebra) + questions");
 }
