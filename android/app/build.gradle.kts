@@ -15,6 +15,13 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Clerk publishable key: same instance as the web app
+        // (NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY in src/app/layout.tsx and
+        // src/middleware.ts, pk_test_...). Publishable keys are safe to ship
+        // in client apps; secret keys must never be bundled.
+        manifestPlaceholders["clerkPublishableKey"] =
+            project.findProperty("clerkPublishableKey") ?: System.getenv("CLERK_PUBLISHABLE_KEY") ?: ""
     }
 
     buildTypes {
@@ -35,6 +42,9 @@ android {
 
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+
+    // Expose the Clerk publishable key to Kotlin sources via BuildConfig.
+    buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"${manifestPlaceholders["clerkPublishableKey"]}\"")
 }
 
 dependencies {
@@ -51,6 +61,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+
+    // Clerk Android SDK: same provider as the web app (@clerk/nextjs).
+    implementation("com.clerk:clerk-android-api:1.4.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

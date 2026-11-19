@@ -11,8 +11,15 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import tech.corelink.pacify.data.AuthState
 import tech.corelink.pacify.data.ProgressStore
+import tech.corelink.pacify.data.SessionStore
+import tech.corelink.pacify.ui.screen.SignInScreen
+import tech.corelink.pacify.ui.screen.SignUpScreen
 import tech.corelink.pacify.ui.screen.CourseScreen
 import tech.corelink.pacify.ui.screen.HomeScreen
 import tech.corelink.pacify.ui.screen.LibraryScreen
@@ -26,8 +33,28 @@ import tech.corelink.pacify.ui.screen.TopicScreen
 @Composable
 fun PacifyNavHost(
     progressStore: ProgressStore,
+    sessionStore: SessionStore,
     nav: NavStack = rememberNavStack()
 ) {
+    val authState by sessionStore.authState.collectAsState()
+    val isSignedIn = authState is AuthState.SignedIn
+
+    // Auth guard, mirroring src/middleware.ts: protected routes bounce
+    // signed-out users to sign-in and land on the library once signed in
+    // (web: signInFallbackRedirectUrl = /dashboard).
+    LaunchedEffect(authState) {
+        when {
+            isSignedIn && (nav.current == Routes.SIGN_IN || nav.current == Routes.SIGN_UP) -> {
+                nav.popToHome()
+                nav.navigate(Routes.LIBRARY)
+            }
+            !isSignedIn && authState is AuthState.SignedOut && AuthGuard.requiresAuth(nav.current) -> {
+                nav.popToHome()
+                nav.navigate(Routes.SIGN_IN)
+            }
+        }
+    }
+
     val current = nav.current
     val courseId = Routes.courseId(current)
     val topicId = Routes.topicId(current)
@@ -55,6 +82,16 @@ fun PacifyNavHost(
     ) { padding ->
         Box(Modifier.padding(padding)) {
             when {
+                current == Routes.SIGN_IN -> SignInScreen(
+                    sessionStore = sessionStore,
+                    onSignUpClick = { nav.navigate(Routes.SIGN_UP) },
+                    onAuthenticated = { nav.popToHome(); nav.navigate(Routes.LIBRARY) }
+                )
+                current == Routes.SIGN_UP -> SignUpScreen(
+                    sessionStore = sessionStore,
+                    onSignInClick = { nav.navigate(Routes.SIGN_IN) },
+                    onAuthenticated = { nav.popToHome(); nav.navigate(Routes.ONBOARDING) }
+                )
                 courseId != null -> CourseScreen(
                     courseId = courseId,
                     progressStore = progressStore,
