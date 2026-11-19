@@ -110,7 +110,7 @@ fun parseDashboard(json: String): DashboardResponse {
     val prof = o["profile"] as? kotlinx.serialization.json.JsonObject
     val courses = o["courses"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
-        DashboardApiCourse(ob["id"]?.str() ?: "", ob["code"]?.str(), ob["title"]?.str() ?: "", ob["creditUnits"]?.num())
+        DashboardCourse(ob["id"]?.str() ?: "", ob["code"]?.str(), ob["title"]?.str() ?: "", ob["creditUnits"]?.num())
     } ?: emptyList()
     val recent = o["recentProgress"]?.jsonArray?.mapNotNull { el ->
         val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
@@ -206,7 +206,7 @@ fun parseExamResult(json: String): AttemptResult {
         is JsonPrimitive -> scoreEl.contentOrNull?.toDoubleOrNull() ?: scoreEl.contentOrNull
         else -> null
     }
-    return AttemptResult(r["attemptId"].str(), r["status"].str(), pct, r["correctCount"].num(), r["totalQuestions"].num(), score)
+    return AttemptResult(r["attemptId"]?.str(), r["status"]?.str(), pct, r["correctCount"]?.num(), r["totalQuestions"]?.num(), score)
 }
 
 fun parseExamHistory(json: String): List<ExamHistoryItem> {
