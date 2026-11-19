@@ -27,6 +27,14 @@ jobs:
     defaults:
       run:
         working-directory: android
+    env:
+      # Clerk publishable key (safe for client apps; matches the web app's
+      # NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY). Set as a GitHub Actions
+      # *variable* named CLERK_PUBLISHABLE_KEY on this repo, surfaced here as
+      # an env var so build.gradle.kts can read it via
+      # System.getenv("CLERK_PUBLISHABLE_KEY"). Covers both the normal CI
+      # assembleDebug run and the tagged release build below (same job).
+      CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
