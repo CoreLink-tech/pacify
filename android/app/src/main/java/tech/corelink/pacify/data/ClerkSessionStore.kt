@@ -3,7 +3,8 @@ package tech.corelink.pacify.data
 import android.content.Context
 import com.clerk.api.Clerk
 import com.clerk.api.auth.HostedAuthMode
-import com.clerk.api.network.result.ClerkResult
+import com.clerk.api.network.model.error.firstMessage
+import com.clerk.api.network.serialization.ClerkResult
 import com.clerk.api.session.fetchToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +68,7 @@ class ClerkSessionStore(
                 if (user == null) {
                     _authState.update { AuthState.SignedOut }
                 } else {
-                    val email = user.emailAddresses.firstOrNull()?.emailAddress
+                    val email = user.emailAddresses?.firstOrNull()?.emailAddress
                     _authState.update {
                         AuthState.SignedIn(
                             user = AuthUser(
@@ -129,7 +130,7 @@ class ClerkSessionStore(
         }
         return when (val result = Clerk.auth.signOut(sessionId = session.id)) {
             is ClerkResult.Success -> null
-            is ClerkResult.Failure -> "Sign-out failed: ${result.error?.message ?: "unknown error"}"
+            is ClerkResult.Failure -> "Sign-out failed: ${result.error?.firstMessage() ?: "unknown error"}"
         }
     }
 }
