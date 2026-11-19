@@ -3,60 +3,104 @@ package tech.corelink.pacify.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import tech.corelink.pacify.data.ApiException
 import tech.corelink.pacify.data.Catalog
 import tech.corelink.pacify.data.Course
 import tech.corelink.pacify.data.CourseProgress
+import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.ProgressStoreDelegate
 import tech.corelink.pacify.data.progressFor
 
-data class CourseRow(
-    val course: Course,
-    val progress: CourseProgress
-)
-
+/**
+ * Course library state. Mirrors the web /courses page.
+ * Data source: the live mobile API (GET /api/mobile/courses) when a client
+ * is provided; the seeded [Catalog] is the offline/guest fallback (same
+ * content the web app seeds in src/database/content-seed.ts).
+ *
+ * Progress: the local [ProgressStoreDelegate] is the immediate source of
+ * truth. Server completion comes back embedded on course detail and topic
+ * reads (getCourseWithTopics / getTopicForStudent), but the library list
+ * endpoint returns courses without per-topic completion, so the library
+ * merges local completion ids on top of whatever the server returned.
+ */
 sealed interface LibraryUiState {
     data object Loading : LibraryUiState
+    data class NotFound(val message: String = "Courses could not be loaded.") : LibraryUiState
     data class Ready(
         val rows: List<CourseRow>,
         val completedTopicCount: Int,
-        val totalTopicCount: Int,
-        val lastAccessedTopicId: String?
+        val totalTopicCount: Int
     ) : LibraryUiState
-    data class NotFound(val message: String) : LibraryUiState
 }
 
-/**
- * Mirrors the web student's course list: getStudentCourses returns only
- * active courses ordered by code; courses without published topics have
- * no material yet (empty state, not an error).
- */
-class LibraryViewModel(private val store: ProgressStoreDelegate) : ViewModel() {
-    val state: StateFlow<LibraryUiState> = combine(
-        store.completedTopicIds,
-        store.lastAccessedTopicId
-    ) { completed, lastAccessed ->
-        val rows = Catalog.courses
-            .sortedBy { it.code }
-            .map { CourseRow(it, progressFor(it, completed)) }
-        val total = rows.sumOf { it.progress.total }
-        val done = rows.sumOf { it.progress.completed }
-        if (rows.isEmpty()) {
-            LibraryUiState.NotFound("No courses available yet.")
-        } else {
-            LibraryUiState.Ready(rows, done, total, lastAccessed)
+data class CourseRow(
+    val course: Course,
+    val progress: CourseProgress,
+    val completed: Int = progress.completed,
+    val total: Int = progress.total
+) {
+    val percent: Int get() = progress.percent
+}
+
+class LibraryViewModel(
+    private val store: ProgressStoreDelegate,
+    private val api: MobileApiClient? = null
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<LibraryUiState>(LibraryUiState.Loading)
+    val state: StateFlow<LibraryUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch { load() }
+
+        // Recompute whenever local progress changes.
+        store.completedTopicIds
+            .onEach { refresh(it) }
+            .launchIn(viewModelScope)
+    }
+
+    private var remote: List<Course>? = null
+
+    private suspend fun load() {
+        val client = api
+        if (client != null) {
+            try {
+                remote = client.courses().map { it.toDomain() }
+            } catch (_: ApiException) {
+                remote = null // guest/offline: fall through to the seeded library
+            } catch (_: Exception) {
+                remote = null
+            }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState.Loading)
+        refresh(store.completedTopicIds.value)
+    }
+
+    private fun refresh(completedIds: Set<String>) {
+        val courses = remote ?: Catalog.courses
+        val rows = courses.sortedBy { it.code }.map { course ->
+            val progress = progressFor(course, completedIds)
+            CourseRow(course = course, progress = progress)
+        }
+        _state.value = LibraryUiState.Ready(
+            rows = rows,
+            completedTopicCount = rows.sumOf { it.progress.completed },
+            totalTopicCount = rows.sumOf { it.progress.total }
+        )
+    }
 
     companion object {
-        fun factory(store: ProgressStoreDelegate): ViewModelProvider.Factory =
+        fun factory(store: ProgressStoreDelegate, api: MobileApiClient? = null): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    LibraryViewModel(store) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return LibraryViewModel(store, api) as T
+                }
             }
     }
 }

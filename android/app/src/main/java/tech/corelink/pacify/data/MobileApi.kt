@@ -147,7 +147,7 @@ fun parseCourseDetail(json: String): CourseDetail {
 }
 
 data class TopicMaterial(val id: String, val title: String? = null, val content: String? = null, val contentFormat: String? = null, val version: Int? = null)
-data class TopicDetail(val topic: CourseTopic, val material: TopicMaterial?, val isCompleted: Boolean, val prev: CourseTopic?, val next: CourseTopic?)
+data class TopicDetail(val topic: CourseTopic, val material: TopicMaterial?, val isCompleted: Boolean, val prev: CourseTopic?, val next: CourseTopic?, val courseId: String? = null, val courseCode: String? = null, val courseTitle: String? = null)
 
 fun parseTopic(json: String): TopicDetail {
     val o = ApiJson.parseToJsonElement(json).jsonObject
@@ -160,7 +160,7 @@ fun parseTopic(json: String): TopicDetail {
     val m = o["material"] as? kotlinx.serialization.json.JsonObject
     val material = m?.let { TopicMaterial(it["id"]?.str() ?: "", it["title"]?.str(), it["content"]?.str(), it["contentFormat"]?.str(), it["version"]?.num()) }
     val prog = o["progress"] as? kotlinx.serialization.json.JsonObject
-    return TopicDetail(topic, material, prog?.get("isCompleted")?.bool() ?: false, topicOf(o["prev"]), topicOf(o["next"]))
+    return TopicDetail(topic, material, prog?.get("isCompleted")?.bool() ?: false, topicOf(o["prev"]), topicOf(o["next"]), t?.get("courseId")?.str(), t?.get("courseCode")?.str(), t?.get("courseTitle")?.str())
 }
 
 data class ApiExam(val id: String, val title: String = "", val status: String? = null, val durationMinutes: Int? = null, val timeLimitMinutes: Int? = null, val totalQuestions: Int? = null, val attemptsUsed: Int? = null, val inProgressAttemptId: String? = null)

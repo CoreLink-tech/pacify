@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.ProgressStore
 import tech.corelink.pacify.data.Topic
 import tech.corelink.pacify.ui.theme.PacifyBorder
@@ -57,9 +58,10 @@ fun CourseScreen(
     progressStore: ProgressStore,
     onBack: () -> Unit,
     onTopicClick: (topicId: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    api: MobileApiClient? = null
 ) {
-    val viewModel: CourseViewModel = viewModel(factory = CourseViewModel.factory(progressStore, courseId))
+    val viewModel: CourseViewModel = viewModel(factory = CourseViewModel.factory(progressStore, courseId, api))
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (val s = state) {
         CourseUiState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

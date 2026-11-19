@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.ProgressStore
 import tech.corelink.pacify.ui.theme.PacifyBorder
 import tech.corelink.pacify.ui.theme.PacifyMutedForeground
@@ -58,8 +59,9 @@ fun LibraryScreen(
     progressStore: ProgressStore,
     onCourseClick: (courseId: String) -> Unit,
     modifier: Modifier = Modifier,
+    api: MobileApiClient? = null,
     viewModel: LibraryViewModel = viewModel(
-        factory = LibraryViewModel.factory(progressStore)
+        factory = LibraryViewModel.factory(progressStore, api)
     )
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import tech.corelink.pacify.data.AuthState
+import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.ProgressStore
 import tech.corelink.pacify.data.SessionStore
 import tech.corelink.pacify.ui.screen.SignInScreen
