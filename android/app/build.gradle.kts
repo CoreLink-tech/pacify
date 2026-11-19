@@ -22,6 +22,13 @@ android {
         // in client apps; secret keys must never be bundled.
         manifestPlaceholders["clerkPublishableKey"] =
             project.findProperty("clerkPublishableKey") ?: System.getenv("CLERK_PUBLISHABLE_KEY") ?: ""
+
+        // Expose the Clerk publishable key to Kotlin sources via BuildConfig.
+        buildConfigField(
+            "String",
+            "CLERK_PUBLISHABLE_KEY",
+            "\"" + manifestPlaceholders["clerkPublishableKey"] + "\""
+        )
     }
 
     buildTypes {
@@ -42,9 +49,6 @@ android {
 
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
-
-    // Expose the Clerk publishable key to Kotlin sources via BuildConfig.
-    buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"${manifestPlaceholders["clerkPublishableKey"]}\"")
 }
 
 dependencies {
