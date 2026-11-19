@@ -46,7 +46,7 @@ export async function submitPracticeAction(payload: {
     return {
       success: true,
       attemptId: result.attemptId,
-      scorePercentage: result.scorePercentage,
+      scorePercentage: result.percentage,
     };
   } catch (err) {
     console.error("CBT submit error:", err);

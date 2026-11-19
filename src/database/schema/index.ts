@@ -171,9 +171,10 @@ export const courses = sqliteTable(
     facultyId: text("faculty_id").references(() => faculties.id),
     departmentId: text("department_id").references(() => departments.id),
     levelId: text("level_id").references(() => academicLevels.id),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     status: text("status", { enum: contentStatusEnum })
       .notNull()
-      .default("DRAFT"),
+      .default("PUBLISHED"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .default(sql`(unixepoch())`),
@@ -221,8 +222,10 @@ export const topics = sqliteTable(
       .notNull()
       .references(() => courses.id),
     title: text("title").notNull(),
+    slug: text("slug").notNull().default(""),
     order: integer("order").notNull().default(1),
     description: text("description"),
+    estimatedMinutes: integer("estimated_minutes"),
     status: text("status", { enum: contentStatusEnum })
       .notNull()
       .default("DRAFT"),

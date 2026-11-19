@@ -196,15 +196,23 @@ export async function recordTopicAccess(userId: string, topicId: string) {
   }
 
   const { createId } = await import("@/lib/utils/id");
+  const [topicRow] = await db
+    .select({ courseId: topics.courseId })
+    .from(topics)
+    .where(eq(topics.id, topicId))
+    .limit(1);
+  if (!topicRow) return null;
+
   const [row] = await db
     .insert(topicProgress)
     .values({
       id: createId("prog"),
       userId,
       topicId,
+      courseId: topicRow.courseId,
       isCompleted: false,
       lastAccessedAt: new Date(),
-      timeSpentSeconds: 0,
+      openedAt: new Date(),
     })
     .returning();
   return row;
@@ -233,16 +241,24 @@ export async function markTopicComplete(userId: string, topicId: string) {
   }
 
   const { createId } = await import("@/lib/utils/id");
+  const [topicRow] = await db
+    .select({ courseId: topics.courseId })
+    .from(topics)
+    .where(eq(topics.id, topicId))
+    .limit(1);
+  if (!topicRow) return null;
+
   const [row] = await db
     .insert(topicProgress)
     .values({
       id: createId("prog"),
       userId,
       topicId,
+      courseId: topicRow.courseId,
       isCompleted: true,
       completedAt: new Date(),
       lastAccessedAt: new Date(),
-      timeSpentSeconds: 0,
+      openedAt: new Date(),
     })
     .returning();
   return row;

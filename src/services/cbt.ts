@@ -160,7 +160,8 @@ export async function submitPracticeAttempt(params: {
     correctCount,
     incorrectCount,
     unansweredCount,
-    scorePercentage,
+    percentage: scorePercentage,
+    score: correctCount,
     timeSpentSeconds,
     startedAt: new Date(Date.now() - timeSpentSeconds * 1000),
     submittedAt: new Date(),
@@ -225,7 +226,7 @@ export async function submitPracticeAttempt(params: {
     correctCount,
     incorrectCount,
     unansweredCount,
-    scorePercentage,
+    percentage: scorePercentage,
     timeSpentSeconds,
     details,
   };
@@ -299,7 +300,7 @@ export async function getUserTopicAttempts(userId: string, topicId: string) {
   return db
     .select({
       id: questionAttempts.id,
-      scorePercentage: questionAttempts.scorePercentage,
+      scorePercentage: questionAttempts.percentage,
       correctCount: questionAttempts.correctCount,
       totalQuestions: questionAttempts.totalQuestions,
       submittedAt: questionAttempts.submittedAt,

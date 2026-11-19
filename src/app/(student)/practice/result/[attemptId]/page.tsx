@@ -44,7 +44,7 @@ export default async function PracticeResultPage({ params }: Props) {
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-semibold text-primary">
-              {attempt.scorePercentage}%
+              {attempt.percentage}%
             </p>
           </CardContent>
         </Card>
