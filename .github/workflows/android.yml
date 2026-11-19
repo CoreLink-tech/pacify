@@ -1,8 +1,12 @@
 name: Android
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
+    tags: ['v*']
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
@@ -59,3 +63,20 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Create GitHub Release with APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/debug/*.apk
+          name: Pacify ${{ github.ref_name }}
+          body: |
+            ## Pacify Android ${{ github.ref_name }}
+
+            Install: download `app-debug.apk` below and install on your phone (allow unknown sources if prompted).
+
+            Built from commit ${{ github.sha }} by CI after unit tests passed.
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
