@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build (assembleDebug)
+    name: Test and release APK
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -61,30 +61,66 @@ jobs:
       - name: Test
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Build
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Restore or create release signing key
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/pacify-release.jks
+            android/pacify-release.pw
+          key: pacify-release-keystore-v1
+
+      - name: Prepare signing key
+        env:
+          SECRET_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$SECRET_KEYSTORE_BASE64" ]; then
+            echo "$SECRET_KEYSTORE_BASE64" | base64 -d > pacify-release.jks
+            printf '%s' "$SECRET_KEYSTORE_PASSWORD" > pacify-release.pw
+            echo "Using keystore from repository secrets"
+          elif [ ! -f pacify-release.jks ]; then
+            openssl rand -hex 16 | tr -d '\n' > pacify-release.pw
+            keytool -genkeypair -v -keystore pacify-release.jks -alias pacify \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$(cat pacify-release.pw)" -keypass "$(cat pacify-release.pw)" \
+              -dname "CN=PACIFY, O=ZenLink Technologies, C=NG"
+            echo "Generated a new keystore (cached for later builds)"
+          else
+            echo "Using cached keystore"
+          fi
+          echo "KEYSTORE_FILE=$PWD/pacify-release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$(cat pacify-release.pw)" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=pacify" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Name the APK
+        run: cp app/build/outputs/apk/release/app-release.apk "pacify-v0.1.${{ github.run_number }}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: pacify-debug-${{ github.sha }}
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: pacify-release-${{ github.sha }}
+          path: android/pacify-v0.1.*.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release with APK
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/debug/*.apk
-          name: Pacify ${{ github.ref_name }}
+          tag_name: v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Pacify v0.1.${{ github.run_number }}
+          files: android/pacify-v0.1.*.apk
           body: |
-            ## Pacify Android ${{ github.ref_name }}
+            Pacify Android release build ${{ github.run_number }}.
 
-            Install: download `app-debug.apk` below and install on your phone (allow unknown sources if prompted).
-
-            Built from commit ${{ github.sha }} by CI after unit tests passed.
+            Install: download the .apk below on your phone and open it (allow unknown sources if asked).
+            Built from commit ${{ github.sha }} after unit tests passed.
           draft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
