@@ -27,6 +27,7 @@ import tech.corelink.pacify.ui.screen.LibraryScreen
 import tech.corelink.pacify.ui.screen.TopicScreen
 import tech.corelink.pacify.ui.screen.SubscriptionScreen
 import tech.corelink.pacify.ui.screen.OnboardingScreen
+import tech.corelink.pacify.ui.screen.DashboardScreen
 
 /**
  * App shell: bottom tabs (Home, Library) over a simple back stack.
@@ -122,6 +123,13 @@ fun PacifyNavHost(
                     progressStore = progressStore,
                     api = api,
                     onCourseClick = { nav.navigate(Routes.course(it)) }
+                )
+                isSignedIn -> DashboardScreen(
+                    api = api,
+                    onOpenCourse = { nav.navigate(Routes.course(it)) },
+                    onOpenTopic = { nav.navigate(Routes.topic(it)) },
+                    onNeedSubscription = { nav.navigate(Routes.SUBSCRIPTION) },
+                    onNeedOnboarding = { nav.navigate(Routes.ONBOARDING) }
                 )
                 else -> HomeScreen(onExploreClick = { onTab(Routes.LIBRARY) })
             }
