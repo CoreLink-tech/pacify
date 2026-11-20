@@ -14,6 +14,7 @@ object Routes {
     const val SIGN_UP = "sign-up"
     const val ONBOARDING = "onboarding"
     const val ACCOUNT = "account"
+    const val SUBSCRIPTION = "subscription"
 
     fun course(courseId: String) = "course/$courseId"
     fun topic(topicId: String) = "topic/$topicId"
