@@ -14,7 +14,7 @@
     "db:seed": "tsx src/database/seed.ts",
     "db:seed:content": "tsx src/database/content-seed.ts",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node scripts/test-activation-code.mjs"
+    "test:unit": "node scripts/test-activation-code.mjs && tsx scripts/test-mobile-practice.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.10.4",
