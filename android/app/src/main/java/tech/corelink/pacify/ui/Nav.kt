@@ -16,6 +16,11 @@ object Routes {
     const val ACCOUNT = "account"
     const val SUBSCRIPTION = "subscription"
     const val EXAMS = "exams"
+    const val PRACTICE = "practice/{topicId}"
+
+    fun practice(topicId: String) = "practice/$topicId"
+    fun practiceId(fromRoute: String): String? =
+        fromRoute.removePrefix("practice/").takeIf { it != fromRoute }
 
     fun course(courseId: String) = "course/$courseId"
     fun topic(topicId: String) = "topic/$topicId"

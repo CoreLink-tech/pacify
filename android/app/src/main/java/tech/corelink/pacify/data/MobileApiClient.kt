@@ -29,12 +29,12 @@ class MobileApiClient(
     suspend fun topic(id: String): TopicDetail = get("/api/mobile/topics/$id", ::parseTopic)
     suspend fun completeTopic(id: String) = postJson("/api/mobile/topics/$id/complete", "{}")
     suspend fun practice(topicId: String): PracticeSet = get("/api/mobile/topics/$topicId/practice", ::parsePractice)
-    suspend fun submitPractice(topicId: String, answers: Map<String, String>, timeSpentSeconds: Int): String {
+    suspend fun submitPractice(topicId: String, answers: Map<String, String>, timeSpentSeconds: Int): PracticeResult {
         val body = JsonObject(mapOf(
             "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) }),
             "timeSpentSeconds" to JsonPrimitive(timeSpentSeconds)
         ))
-        return post("/api/mobile/topics/$topicId/practice/submit", body) { it }
+        return post("/api/mobile/topics/$topicId/practice/submit", body, ::parsePracticeResult)
     }
     suspend fun exams(): List<ApiExam> = get("/api/mobile/exams", ::parseExams)
     suspend fun startExam(examId: String): ExamStart = post("/api/mobile/exams/attempts", JsonObject(mapOf("examId" to JsonPrimitive(examId))), ::parseExamStart)

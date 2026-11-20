@@ -65,7 +65,8 @@ fun TopicScreen(
     onBack: () -> Unit,
     onTopicClick: (topicId: String) -> Unit,
     modifier: Modifier = Modifier,
-    api: MobileApiClient? = null
+    api: MobileApiClient? = null,
+    onPractice: (topicId: String) -> Unit = {}
 ) {
     val viewModel: TopicViewModel = viewModel(factory = TopicViewModel.factory(progressStore, topicId, api))
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,7 +77,7 @@ fun TopicScreen(
         is TopicUiState.NotFound -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Topic not found", fontSize = 16.sp, color = PacifyMutedForeground)
         }
-        is TopicUiState.Ready -> TopicContent(s, viewModel, onBack, onTopicClick, modifier)
+        is TopicUiState.Ready -> TopicContent(s, viewModel, onBack, onTopicClick, { onPractice(topicId) }, modifier)
     }
 }
 
@@ -86,6 +87,7 @@ private fun TopicContent(
     viewModel: TopicViewModel,
     onBack: () -> Unit,
     onTopicClick: (topicId: String) -> Unit,
+    onPracticeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -181,15 +183,14 @@ private fun TopicContent(
         }
         Spacer(Modifier.height(12.dp))
 
-        // Practice is server-side on web (CBT submit); no Android API yet.
         OutlinedButton(
-            onClick = {},
-            enabled = false,
+            onClick = onPracticeClick,
+            enabled = true,
             shape = RoundedCornerShape(8.dp),
             border = BorderStroke(1.dp, PacifyBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Practice questions · coming with web sync", color = PacifyMutedForeground)
+            Text("Practice questions", color = PacifyPrimary)
         }
         Spacer(Modifier.height(24.dp))
 

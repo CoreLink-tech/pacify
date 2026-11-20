@@ -274,3 +274,27 @@ fun friendlyError(e: Throwable): String = when {
     e is ApiException -> e.message
     else -> "Something went wrong. Please try again."
 }
+
+data class ReviewOption(val id: String, val text: String, val isCorrect: Boolean)
+data class ReviewItem(val questionText: String, val explanation: String?, val selectedOptionId: String?, val isCorrect: Boolean?, val options: List<ReviewOption>)
+data class PracticeResult(val totalQuestions: Int, val correctCount: Int, val percentage: Double, val review: List<ReviewItem>)
+
+/** Parses POST .../practice/submit: { result: { totals..., details: [...] } }. */
+fun parsePracticeResult(json: String): PracticeResult {
+    val root = ApiJson.parseToJsonElement(json).jsonObject
+    val r = (root["result"] as? kotlinx.serialization.json.JsonObject) ?: root
+    val review = r["details"]?.jsonArray?.mapNotNull { el ->
+        val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+        val opts = ob["options"]?.jsonArray?.mapNotNull { oe ->
+            val oo = oe as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+            ReviewOption(oo["id"]?.str() ?: "", oo["optionText"]?.str() ?: "", oo["isCorrect"]?.bool() ?: false)
+        } ?: emptyList()
+        ReviewItem(ob["questionText"]?.str() ?: "", ob["explanation"]?.str(), ob["selectedOptionId"]?.str(), ob["isCorrect"]?.bool(), opts)
+    } ?: emptyList()
+    return PracticeResult(
+        r["totalQuestions"]?.num() ?: review.size,
+        r["correctCount"]?.num() ?: 0,
+        (r["percentage"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: 0.0,
+        review
+    )
+}

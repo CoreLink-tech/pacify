@@ -28,6 +28,10 @@ import tech.corelink.pacify.ui.screen.TopicScreen
 import tech.corelink.pacify.ui.screen.SubscriptionScreen
 import tech.corelink.pacify.ui.screen.OnboardingScreen
 import tech.corelink.pacify.ui.screen.ExamsScreen
+import tech.corelink.pacify.ui.screen.PracticeScreen
+import tech.corelink.pacify.ui.screen.AccountScreen
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Assignment
 import tech.corelink.pacify.ui.screen.DashboardScreen
 
@@ -65,6 +69,8 @@ fun PacifyNavHost(
     val current = nav.current
     val courseId = Routes.courseId(current)
     val topicId = Routes.topicId(current)
+    val practiceId = Routes.practiceId(current)
+    BackHandler(enabled = nav.stack.size > 1) { nav.popBack() }
     val onTab = { route: String ->
         nav.popToHome()
         if (route != Routes.HOME) nav.navigate(route)
@@ -83,6 +89,12 @@ fun PacifyNavHost(
                     onClick = { onTab(Routes.LIBRARY) },
                     icon = { Icon(Icons.Filled.MenuBook, contentDescription = "Library") },
                     label = { Text("Library") }
+                )
+                if (isSignedIn) NavigationBarItem(
+                    selected = current == Routes.ACCOUNT,
+                    onClick = { onTab(Routes.ACCOUNT) },
+                    icon = { Icon(Icons.Filled.Person, contentDescription = "Account") },
+                    label = { Text("Account") }
                 )
                 if (isSignedIn) NavigationBarItem(
                     selected = current == Routes.EXAMS,
@@ -105,6 +117,8 @@ fun PacifyNavHost(
                     onSignInClick = { nav.navigate(Routes.SIGN_IN) },
                     onAuthenticated = { nav.popToHome(); nav.navigate(Routes.ONBOARDING) }
                 )
+                practiceId != null -> PracticeScreen(api = api, topicId = practiceId, onBack = { nav.popBack() })
+                current == Routes.ACCOUNT -> AccountScreen(api = api, sessionStore = sessionStore, onRedeem = { nav.navigate(Routes.SUBSCRIPTION) })
                 current == Routes.EXAMS -> ExamsScreen(api = api)
                 current == Routes.ONBOARDING -> OnboardingScreen(
                     api = api,
@@ -126,7 +140,8 @@ fun PacifyNavHost(
                     progressStore = progressStore,
                     api = api,
                     onBack = { nav.popBack() },
-                    onTopicClick = { nav.navigate(Routes.topic(it)) }
+                    onTopicClick = { nav.navigate(Routes.topic(it)) },
+                    onPractice = { nav.navigate(Routes.practice(it)) }
                 )
                 current == Routes.LIBRARY -> LibraryScreen(
                     progressStore = progressStore,
