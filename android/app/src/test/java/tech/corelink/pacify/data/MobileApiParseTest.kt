@@ -64,6 +64,19 @@ class MobileApiParseTest {
     }
 
     @Test
+    fun examResultParsedFromRealServerShape() {
+        val r = parseExamResult("""{"result":{"attempt":{"id":"a1","status":"SUBMITTED","percentage":"72.5","correctCount":29,"totalQuestions":40},"exam":{"passingScore":50}}}""")
+        assertEquals("a1", r.attemptId); assertEquals(72.5, r.percentage ?: -1.0, 0.01)
+        assertEquals(29, r.correctCount); assertEquals(true, r.passed)
+    }
+
+    @Test
+    fun practiceParsed() {
+        val p = parsePractice("""{"topic":{"id":"t1","title":"Cell"},"questions":[{"id":"q1","questionText":"?","difficulty":"EASY","options":[{"id":"o1","optionText":"a","order":1}]}]}""")
+        assertEquals("t1", p.topicId); assertEquals("a", p.questions[0].options[0].text)
+    }
+
+    @Test
     fun historyAndSubscriptionParsed() {
         val h = parseExamHistory("""{"history":[{"attemptId":"a1","examId":"e1","examTitle":"Mid","status":"SUBMITTED","percentage":80.0,"correctCount":8,"totalQuestions":10,"submittedAt":"2026-11-19T00:00:00.000Z"}]}""")
         assertEquals("a1", h[0].attemptId); assertEquals(80.0, h[0].percentage ?: -1.0, 0.01)

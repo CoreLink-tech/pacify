@@ -1,5 +1,7 @@
 package tech.corelink.pacify.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,6 +28,14 @@ class MobileApiClient(
     suspend fun courseDetail(id: String): CourseDetail = get("/api/mobile/courses/$id", ::parseCourseDetail)
     suspend fun topic(id: String): TopicDetail = get("/api/mobile/topics/$id", ::parseTopic)
     suspend fun completeTopic(id: String) = postJson("/api/mobile/topics/$id/complete", "{}")
+    suspend fun practice(topicId: String): PracticeSet = get("/api/mobile/topics/$topicId/practice", ::parsePractice)
+    suspend fun submitPractice(topicId: String, answers: Map<String, String>, timeSpentSeconds: Int): String {
+        val body = JsonObject(mapOf(
+            "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) }),
+            "timeSpentSeconds" to JsonPrimitive(timeSpentSeconds)
+        ))
+        return post("/api/mobile/topics/$topicId/practice/submit", body) { it }
+    }
     suspend fun exams(): List<ApiExam> = get("/api/mobile/exams", ::parseExams)
     suspend fun startExam(examId: String): ExamStart = post("/api/mobile/exams/attempts", JsonObject(mapOf("examId" to JsonPrimitive(examId))), ::parseExamStart)
     suspend fun submitExam(attemptId: String, answers: Map<String, String>, auto: Boolean = false): AttemptResult {
@@ -68,13 +78,18 @@ class MobileApiClient(
         return execute(req) { it }
     }
 
-    private fun <T> execute(req: Request, parse: (String) -> T): T {
-        http.newCall(req).execute().use { res ->
-            val text = res.body?.string().orEmpty()
-            if (!res.isSuccessful) {
-                throw ApiException(res.code, errorCode(text), errorMessage(text, res))
+    /** Blocking OkHttp call moved off the caller's thread; network failures become ApiException(0, "OFFLINE"). */
+    private suspend fun <T> execute(req: Request, parse: (String) -> T): T = withContext(Dispatchers.IO) {
+        try {
+            http.newCall(req).execute().use { res ->
+                val text = res.body?.string().orEmpty()
+                if (!res.isSuccessful) {
+                    throw ApiException(res.code, errorCode(text), errorMessage(text, res))
+                }
+                parse(text)
             }
-            return parse(text)
+        } catch (e: java.io.IOException) {
+            throw ApiException(0, "OFFLINE", "No connection. Check your internet and try again.")
         }
     }
 
@@ -92,7 +107,7 @@ class MobileApiClient(
         fun defaultBaseUrl(): String {
             val fromBuild = try { Class.forName("tech.corelink.pacify.BuildConfig").getField("API_BASE_URL").get(null) as String } catch (_: Exception) { "" }
             val env = System.getenv("NEXT_PUBLIC_APP_URL") ?: ""
-            val raw = fromBuild.ifBlank { env }.ifBlank { "https://pacify.vercel.app" }
+            val raw = fromBuild.ifBlank { env }.ifBlank { "https://pacify-jade.vercel.app" }
             return raw.trimEnd('/')
         }
     }

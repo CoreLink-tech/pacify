@@ -32,7 +32,7 @@ android {
         buildConfigField(
             "String",
             "API_BASE_URL",
-            "\"" + (project.findProperty("apiBaseUrl") ?: System.getenv("NEXT_PUBLIC_APP_URL") ?: "https://pacify.vercel.app") + "\""
+            "\"" + (project.findProperty("apiBaseUrl") ?: System.getenv("NEXT_PUBLIC_APP_URL") ?: "https://pacify-jade.vercel.app") + "\""
         )
     }
 

@@ -193,20 +193,35 @@ fun parseExamStart(json: String): ExamStart {
     return ExamStart(attempt, questions)
 }
 
-data class AttemptResult(val attemptId: String? = null, val status: String? = null, val percentage: Double? = null, val correctCount: Int? = null, val totalQuestions: Int? = null, val score: Any? = null)
+data class AttemptResult(val attemptId: String? = null, val status: String? = null, val percentage: Double? = null, val correctCount: Int? = null, val totalQuestions: Int? = null, val score: Any? = null, val passingScore: Double? = null, val passed: Boolean? = null)
 data class ExamHistoryItem(val attemptId: String? = null, val examId: String? = null, val examTitle: String? = null, val status: String? = null, val percentage: Double? = null, val correctCount: Int? = null, val totalQuestions: Int? = null, val submittedAt: String? = null)
 
+/**
+ * Server shape: { result: { attempt: { id, status, percentage, correctCount, totalQuestions, score },
+ *                          exam: { passingScore, ... } } }
+ * Older flat shape { result: { attemptId, status, ... } } is still accepted.
+ */
 fun parseExamResult(json: String): AttemptResult {
     val root = ApiJson.parseToJsonElement(json).jsonObject
     val r = (root["result"] as? kotlinx.serialization.json.JsonObject) ?: root
-    val pct = (r["percentage"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
-    val scoreEl = r["score"]
+    val attemptObj = (r["attempt"] as? kotlinx.serialization.json.JsonObject) ?: r
+    val examObj = r["exam"] as? kotlinx.serialization.json.JsonObject
+    fun dbl(el: JsonElement?): Double? = (el as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+    val pct = dbl(attemptObj["percentage"])
+    val scoreEl = attemptObj["score"]
     val score: Any? = when (scoreEl) {
         null, JsonNull -> null
         is JsonPrimitive -> scoreEl.contentOrNull?.toDoubleOrNull() ?: scoreEl.contentOrNull
         else -> null
     }
-    return AttemptResult(r["attemptId"]?.str(), r["status"]?.str(), pct, r["correctCount"]?.num(), r["totalQuestions"]?.num(), score)
+    val passing = dbl(examObj?.get("passingScore"))
+    val passed = if (pct != null && passing != null) pct >= passing else null
+    return AttemptResult(
+        attemptObj["attemptId"]?.str() ?: attemptObj["id"]?.str(),
+        attemptObj["status"]?.str(), pct,
+        attemptObj["correctCount"]?.num(), attemptObj["totalQuestions"]?.num(),
+        score, passing, passed
+    )
 }
 
 fun parseExamHistory(json: String): List<ExamHistoryItem> {
@@ -224,4 +239,38 @@ fun parseSubscription(json: String): SubscriptionState {
     fun sem(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let { SemesterInfo(it["id"]?.str() ?: "", it["name"]?.str(), it["code"]?.str(), it["priceNaira"]?.num()) }
     fun sub(el: JsonElement?) = (el as? kotlinx.serialization.json.JsonObject)?.let { SubscriptionInfo(it["id"]?.str() ?: "", it["status"]?.str(), it["activatedAt"]?.str()) }
     return SubscriptionState(o["entitled"]?.bool() ?: false, sem(o["semester"]), sub(o["subscription"]))
+}
+
+data class PracticeQuestion(val id: String, val text: String = "", val difficulty: String? = null, val options: List<ExamOption> = emptyList())
+data class PracticeSet(val topicId: String, val topicTitle: String, val questions: List<PracticeQuestion>)
+
+fun parsePractice(json: String): PracticeSet {
+    val o = ApiJson.parseToJsonElement(json).jsonObject
+    val t = o["topic"] as? kotlinx.serialization.json.JsonObject
+    val questions = o["questions"]?.jsonArray?.mapNotNull { el ->
+        val ob = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+        val opts = ob["options"]?.jsonArray?.mapNotNull { oe ->
+            val oo = oe as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+            ExamOption(oo["id"]?.str() ?: "", oo["optionText"]?.str() ?: "", oo["order"]?.num() ?: 0)
+        } ?: emptyList()
+        PracticeQuestion(ob["id"]?.str() ?: "", ob["questionText"]?.str() ?: "", ob["difficulty"]?.str(), opts)
+    } ?: emptyList()
+    return PracticeSet(t?.get("id")?.str() ?: "", t?.get("title")?.str() ?: "", questions)
+}
+
+/** Maps API errors to short text a student can act on. */
+fun friendlyError(e: Throwable): String = when {
+    e is ApiException && e.status == 0 -> "No connection. Check your internet and try again."
+    e is ApiException && e.status == 401 -> "Your session expired. Please sign in again."
+    e is ApiException && e.code == "SUBSCRIPTION_REQUIRED" -> "Activate your semester access to continue."
+    e is ApiException && e.code == "ACCOUNT_DISABLED" -> "This account has been disabled. Contact support."
+    e is ApiException && e.code == "ONBOARDING_REQUIRED" -> "Finish setting up your profile first."
+    e is ApiException && e.code == "EXAM_NOT_AVAILABLE" -> "This exam is not available."
+    e is ApiException && e.code == "EXAM_NOT_YET_OPEN" -> "This exam has not opened yet."
+    e is ApiException && e.code == "EXAM_CLOSED" -> "This exam is closed."
+    e is ApiException && e.code == "MAX_ATTEMPTS" -> "You have used all attempts for this exam."
+    e is ApiException && e.code == "ALREADY_SUBMITTED" -> "This attempt was already submitted."
+    e is ApiException && e.code == "RATE_LIMITED" -> "Too many tries. Wait a few minutes."
+    e is ApiException -> e.message
+    else -> "Something went wrong. Please try again."
 }
