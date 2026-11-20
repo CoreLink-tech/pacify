@@ -27,6 +27,8 @@ import tech.corelink.pacify.ui.screen.LibraryScreen
 import tech.corelink.pacify.ui.screen.TopicScreen
 import tech.corelink.pacify.ui.screen.SubscriptionScreen
 import tech.corelink.pacify.ui.screen.OnboardingScreen
+import tech.corelink.pacify.ui.screen.ExamsScreen
+import androidx.compose.material.icons.filled.Assignment
 import tech.corelink.pacify.ui.screen.DashboardScreen
 
 /**
@@ -82,6 +84,12 @@ fun PacifyNavHost(
                     icon = { Icon(Icons.Filled.MenuBook, contentDescription = "Library") },
                     label = { Text("Library") }
                 )
+                if (isSignedIn) NavigationBarItem(
+                    selected = current == Routes.EXAMS,
+                    onClick = { onTab(Routes.EXAMS) },
+                    icon = { Icon(Icons.Filled.Assignment, contentDescription = "Exams") },
+                    label = { Text("Exams") }
+                )
             }
         }
     ) { padding ->
@@ -97,6 +105,7 @@ fun PacifyNavHost(
                     onSignInClick = { nav.navigate(Routes.SIGN_IN) },
                     onAuthenticated = { nav.popToHome(); nav.navigate(Routes.ONBOARDING) }
                 )
+                current == Routes.EXAMS -> ExamsScreen(api = api)
                 current == Routes.ONBOARDING -> OnboardingScreen(
                     api = api,
                     onDone = { nav.popToHome(); nav.navigate(Routes.SUBSCRIPTION) }
