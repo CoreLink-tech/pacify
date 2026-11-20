@@ -3,6 +3,7 @@ package tech.corelink.pacify
 import android.app.Application
 import com.clerk.api.Clerk
 import tech.corelink.pacify.data.ClerkSessionStore
+import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.SessionStore
 
 /**
@@ -29,6 +30,12 @@ class PacifyApplication : Application() {
             context = this,
             publishableKey = BuildConfig.CLERK_PUBLISHABLE_KEY
         ).also { store = it }
+
+    private var client: MobileApiClient? = null
+
+    /** The one shared API client (Bearer Clerk token from the session store). */
+    fun apiClient(): MobileApiClient =
+        client ?: MobileApiClient(sessionStore()).also { client = it }
 
     override fun onCreate() {
         super.onCreate()

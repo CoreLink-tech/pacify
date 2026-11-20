@@ -35,6 +35,7 @@ import tech.corelink.pacify.ui.screen.TopicScreen
 fun PacifyNavHost(
     progressStore: ProgressStore,
     sessionStore: SessionStore,
+    api: MobileApiClient? = null,
     nav: NavStack = rememberNavStack()
 ) {
     val authState by sessionStore.authState.collectAsState()
@@ -96,17 +97,20 @@ fun PacifyNavHost(
                 courseId != null -> CourseScreen(
                     courseId = courseId,
                     progressStore = progressStore,
+                    api = api,
                     onBack = { nav.popBack() },
                     onTopicClick = { nav.navigate(Routes.topic(it)) }
                 )
                 topicId != null -> TopicScreen(
                     topicId = topicId,
                     progressStore = progressStore,
+                    api = api,
                     onBack = { nav.popBack() },
                     onTopicClick = { nav.navigate(Routes.topic(it)) }
                 )
                 current == Routes.LIBRARY -> LibraryScreen(
                     progressStore = progressStore,
+                    api = api,
                     onCourseClick = { nav.navigate(Routes.course(it)) }
                 )
                 else -> HomeScreen(onExploreClick = { onTab(Routes.LIBRARY) })

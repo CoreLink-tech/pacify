@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
                     PacifyNavHost(
                         progressStore = progressStore,
                         // Session store; Clerk is initialized in PacifyApplication.
-                        sessionStore = (application as PacifyApplication).sessionStore()
+                        sessionStore = (application as PacifyApplication).sessionStore(),
+                        api = (application as PacifyApplication).apiClient()
                     )
                 }
             }
