@@ -83,7 +83,10 @@ class LibraryViewModel(
     }
 
     private fun refresh(completedIds: Set<String>) {
-        val courses = remote ?: Catalog.courses
+        val courses = remote ?: if (api == null) Catalog.courses else {
+            _state.value = LibraryUiState.NotFound("Could not load your courses. Check your connection and try again.")
+            return
+        }
         val rows = courses.sortedBy { it.code }.map { course ->
             val progress = progressFor(course, completedIds)
             CourseRow(course = course, progress = progress)

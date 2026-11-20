@@ -81,8 +81,8 @@ class TopicViewModel(
                     topic = detail.topic.toDomain(courseId = detail.courseId ?: ""),
                     courseCode = detail.courseCode ?: "",
                     courseTitle = detail.courseTitle ?: "",
-                    materialTitle = detail.material?.title ?: Catalog.materialTitleFor(topicId),
-                    materialBody = detail.material?.content ?: LectureContent.bodyFor(topicId),
+                    materialTitle = detail.material?.title ?: detail.topic.title,
+                    materialBody = detail.material?.content ?: "Lecture notes for this topic are not available yet.",
                     serverDone = detail.isCompleted,
                     prev = detail.prev?.toDomain(courseId = detail.courseId ?: ""),
                     next = detail.next?.toDomain(courseId = detail.courseId ?: "")
@@ -109,6 +109,10 @@ class TopicViewModel(
                 prev = data.prev,
                 next = data.next
             )
+            return
+        }
+        if (api != null) {
+            _state.value = TopicUiState.NotFound(topicId)
             return
         }
         val topic = Catalog.topicById(topicId)

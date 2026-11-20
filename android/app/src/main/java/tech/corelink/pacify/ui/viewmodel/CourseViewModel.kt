@@ -84,7 +84,7 @@ class CourseViewModel(
 
     private fun refresh(localCompleted: Set<String>) {
         val data = remote
-        val course = data?.course ?: Catalog.courseById(courseId)
+        val course = data?.course ?: if (api == null) Catalog.courseById(courseId) else null
         if (course == null) {
             _state.value = CourseUiState.NotFound(courseId)
             return
