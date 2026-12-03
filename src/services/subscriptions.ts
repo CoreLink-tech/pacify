@@ -16,6 +16,8 @@ import {
 } from "@/lib/utils/activation-code";
 
 export async function getActiveSemester() {
+  // Deterministic when multiple rows are marked active: newest wins.
+  // Nothing in the app currently enforces a single active semester.
   const [row] = await db
     .select({
       id: semesters.id,
@@ -29,6 +31,7 @@ export async function getActiveSemester() {
     .from(semesters)
     .leftJoin(academicSessions, eq(semesters.sessionId, academicSessions.id))
     .where(eq(semesters.isActive, true))
+    .orderBy(desc(semesters.createdAt))
     .limit(1);
   return row ?? null;
 }
