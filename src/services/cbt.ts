@@ -51,7 +51,12 @@ export async function getPracticeQuestions(topicId: string, limit = 20) {
     })
     .from(questions)
     .where(
-      and(eq(questions.topicId, topicId), eq(questions.status, "PUBLISHED"))
+      and(
+        eq(questions.topicId, topicId),
+        eq(questions.status, "PUBLISHED"),
+        // Topic quizzes must never include exam-pool-only questions
+        inArray(questions.usage, ["PRACTICE", "BOTH"])
+      )
     )
     .orderBy(asc(questions.createdAt))
     .limit(limit);
@@ -370,4 +375,60 @@ export async function getUserTopicAttempts(userId: string, topicId: string) {
     )
     .orderBy(sql`${questionAttempts.submittedAt} desc`)
     .limit(10);
+}
+
+/**
+ * Instant feedback for a single practice answer. Never works for EXAM-only
+ * questions (would leak the exam pool). No DB writes.
+ */
+export async function checkPracticeAnswer(params: {
+  topicId: string;
+  questionId: string;
+  optionId: string;
+}): Promise<
+  | { ok: true; isCorrect: boolean; correctOptionId: string; explanation: string | null }
+  | { ok: false; error: string }
+> {
+  const [q] = await db
+    .select({
+      id: questions.id,
+      topicId: questions.topicId,
+      status: questions.status,
+      usage: questions.usage,
+      explanation: questions.explanation,
+    })
+    .from(questions)
+    .where(eq(questions.id, params.questionId))
+    .limit(1);
+
+  if (!q || q.topicId !== params.topicId || q.status !== "PUBLISHED") {
+    return { ok: false, error: "Question not found for this topic." };
+  }
+  if (q.usage !== "PRACTICE" && q.usage !== "BOTH") {
+    return { ok: false, error: "This question is not available for practice feedback." };
+  }
+
+  const opts = await db
+    .select({
+      id: questionOptions.id,
+      isCorrect: questionOptions.isCorrect,
+    })
+    .from(questionOptions)
+    .where(eq(questionOptions.questionId, params.questionId));
+
+  if (!opts.some((o) => o.id === params.optionId)) {
+    return { ok: false, error: "Option does not belong to this question." };
+  }
+
+  const correct = opts.find((o) => o.isCorrect);
+  if (!correct) {
+    return { ok: false, error: "Question has no correct option configured." };
+  }
+
+  return {
+    ok: true,
+    isCorrect: params.optionId === correct.id,
+    correctOptionId: correct.id,
+    explanation: q.explanation ?? null,
+  };
 }

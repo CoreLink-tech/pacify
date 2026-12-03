@@ -29,6 +29,10 @@ class MobileApiClient(
     suspend fun topic(id: String): TopicDetail = get("/api/mobile/topics/$id", ::parseTopic)
     suspend fun completeTopic(id: String) = postJson("/api/mobile/topics/$id/complete", "{}")
     suspend fun practice(topicId: String): PracticeSet = get("/api/mobile/topics/$topicId/practice", ::parsePractice)
+    suspend fun checkPractice(topicId: String, questionId: String, optionId: String): PracticeCheck {
+        val body = """{"questionId":${jsonStr(questionId)},"optionId":${jsonStr(optionId)}}"""
+        return post("/api/mobile/topics/$topicId/practice/check", body, ::parsePracticeCheck)
+    }
     suspend fun submitPractice(topicId: String, answers: Map<String, String>, timeSpentSeconds: Int): PracticeResult {
         val body = JsonObject(mapOf(
             "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) }),

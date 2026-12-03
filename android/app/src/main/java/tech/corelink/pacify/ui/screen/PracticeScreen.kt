@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import tech.corelink.pacify.data.MobileApiClient
+import tech.corelink.pacify.data.PracticeCheck
 import tech.corelink.pacify.data.PracticeResult
 import tech.corelink.pacify.data.PracticeSet
 import tech.corelink.pacify.data.friendlyError
@@ -38,8 +39,8 @@ import tech.corelink.pacify.ui.theme.PacifyMutedForeground
 import tech.corelink.pacify.ui.theme.PacifySuccess
 
 /**
- * Topic practice: answer, submit, then review with correct answers and
- * explanations. Correctness only arrives from the server after grading.
+ * Topic practice with instant feedback: tap an option, lock, show Correct/
+ * Incorrect + explanation, then Finish submits via the existing endpoint.
  */
 @Composable
 fun PracticeScreen(api: MobileApiClient?, topicId: String, onBack: () -> Unit) {
@@ -48,6 +49,7 @@ fun PracticeScreen(api: MobileApiClient?, topicId: String, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val answers = remember { mutableStateMapOf<String, String>() }
+    val feedback = remember { mutableStateMapOf<String, PracticeCheck>() }
     val startedAt = remember { SystemClock.elapsedRealtime() }
     val scope = rememberCoroutineScope()
 
@@ -95,21 +97,54 @@ fun PracticeScreen(api: MobileApiClient?, topicId: String, onBack: () -> Unit) {
             else -> {
                 Text(s.topicTitle, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 s.questions.forEachIndexed { i, q ->
+                    val fb = feedback[q.id]
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("${i + 1}. ${q.text}", fontWeight = FontWeight.Medium)
                         q.options.sortedBy { it.order }.forEach { o ->
+                            val locked = fb != null
                             Row(
-                                Modifier.fillMaxWidth().clickable { answers[q.id] = o.id },
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !locked && !busy) {
+                                        if (api == null) return@clickable
+                                        busy = true; error = null
+                                        scope.launch {
+                                            try {
+                                                val check = api.checkPractice(topicId, q.id, o.id)
+                                                answers[q.id] = o.id
+                                                feedback[q.id] = check
+                                            } catch (e: Exception) {
+                                                error = friendlyError(e)
+                                            } finally { busy = false }
+                                        }
+                                    },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(selected = answers[q.id] == o.id, onClick = { answers[q.id] = o.id })
-                                Text(o.text)
+                                RadioButton(
+                                    selected = answers[q.id] == o.id,
+                                    onClick = null,
+                                    enabled = !locked
+                                )
+                                val color = when {
+                                    fb != null && o.id == fb.correctOptionId -> PacifySuccess
+                                    fb != null && answers[q.id] == o.id && !fb.isCorrect -> PacifyDestructive
+                                    else -> MaterialTheme.colorScheme.onBackground
+                                }
+                                val label = when {
+                                    fb != null && o.id == fb.correctOptionId -> "Correct: "
+                                    fb != null && answers[q.id] == o.id && !fb.isCorrect -> "Incorrect: "
+                                    else -> ""
+                                }
+                                Text(label + o.text, color = color)
                             }
+                        }
+                        fb?.explanation?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, color = PacifyMutedForeground, fontSize = 13.sp)
                         }
                     }
                 }
                 Button(
-                    enabled = !busy && answers.isNotEmpty(),
+                    enabled = !busy && feedback.size == s.questions.size,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         busy = true; error = null
@@ -122,7 +157,12 @@ fun PracticeScreen(api: MobileApiClient?, topicId: String, onBack: () -> Unit) {
                             } finally { busy = false }
                         }
                     }
-                ) { Text(if (busy) "Submitting..." else "Submit (${answers.size}/${s.questions.size})") }
+                ) {
+                    Text(
+                        if (busy) "Submitting..."
+                        else "Finish (${feedback.size}/${s.questions.size})"
+                    )
+                }
             }
         }
     }
