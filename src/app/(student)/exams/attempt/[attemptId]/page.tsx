@@ -53,7 +53,7 @@ export default async function ExamAttemptPage({ params }: Props) {
   const data = await getExamAttemptResult(attemptId, user.id);
   if (!data?.exam) notFound();
 
-  const questions = await getExamQuestionsForAttempt(attempt.examinationId);
+  const questions = await getExamQuestionsForAttempt(attempt.id);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">

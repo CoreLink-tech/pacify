@@ -506,6 +506,29 @@ export const examinationAttempts = sqliteTable(
   ]
 );
 
+export const examinationAttemptQuestions = sqliteTable(
+  "examination_attempt_questions",
+  {
+    id: text("id").primaryKey(),
+    attemptId: text("attempt_id")
+      .notNull()
+      .references(() => examinationAttempts.id, { onDelete: "cascade" }),
+    questionId: text("question_id")
+      .notNull()
+      .references(() => questions.id),
+    position: integer("position").notNull(),
+    /** JSON array of option ids in display order for this attempt. */
+    optionOrder: text("option_order").notNull(),
+  },
+  (table) => [
+    uniqueIndex("exam_attempt_questions_unique_idx").on(
+      table.attemptId,
+      table.questionId
+    ),
+    index("exam_attempt_questions_attempt_idx").on(table.attemptId),
+  ]
+);
+
 export const examinationAttemptAnswers = sqliteTable(
   "examination_attempt_answers",
   {

@@ -1,10 +1,12 @@
-import { eq, and, asc, desc, inArray, count } from "drizzle-orm";
+import { eq, and, asc, desc, inArray, count, or, sql } from "drizzle-orm";
+import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
 import {
   examinations,
   examinationQuestions,
   examinationAttempts,
   examinationAttemptAnswers,
+  examinationAttemptQuestions,
   questions,
   questionOptions,
   courses,
@@ -46,6 +48,7 @@ export async function getExamination(examId: string) {
       courseTitle: courses.title,
       availableFrom: examinations.availableFrom,
       availableUntil: examinations.availableUntil,
+      drawFromPool: examinations.drawFromPool,
     })
     .from(examinations)
     .leftJoin(courses, eq(examinations.courseId, courses.id))
@@ -82,15 +85,118 @@ export async function getInProgressAttempt(userId: string, examId: string) {
   return row ?? null;
 }
 
-/** Questions for an in-progress attempt — no isCorrect exposed */
-export async function getExamQuestionsForAttempt(examId: string) {
+/** Crypto-safe Fisher–Yates shuffle (in place). */
+function shuffleCrypto<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const buf = randomBytes(4);
+    const j = buf.readUInt32BE(0) % (i + 1);
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+/**
+ * Pure draw helper: prefer unseen question ids, then fill from seen.
+ * Returns up to `count` unique ids. Throws NOT_ENOUGH_QUESTIONS if pool too small.
+ */
+export function drawExamQuestionIds(
+  poolIds: string[],
+  unseenIds: string[],
+  count: number
+): string[] {
+  if (poolIds.length < count) {
+    throw new Error("NOT_ENOUGH_QUESTIONS");
+  }
+  const unseen = shuffleCrypto(unseenIds.filter((id) => poolIds.includes(id)).slice());
+  const seen = shuffleCrypto(poolIds.filter((id) => !unseenIds.includes(id)).slice());
+  const picked = unseen.slice(0, count);
+  if (picked.length < count) {
+    picked.push(...seen.slice(0, count - picked.length));
+  }
+  return shuffleCrypto(picked);
+}
+
+/**
+ * Questions for an in-progress attempt — no isCorrect exposed.
+ * Serves the attempt snapshot when present; falls back to fixed examinationQuestions
+ * for attempts started before snapshot support.
+ */
+export async function getExamQuestionsForAttempt(attemptId: string) {
+  const snapshot = await db
+    .select()
+    .from(examinationAttemptQuestions)
+    .where(eq(examinationAttemptQuestions.attemptId, attemptId))
+    .orderBy(asc(examinationAttemptQuestions.position));
+
+  if (snapshot.length > 0) {
+    const qIds = snapshot.map((s) => s.questionId);
+    const qRows = await db
+      .select({
+        id: questions.id,
+        questionText: questions.questionText,
+        difficulty: questions.difficulty,
+      })
+      .from(questions)
+      .where(inArray(questions.id, qIds));
+
+    const options = await db
+      .select({
+        id: questionOptions.id,
+        questionId: questionOptions.questionId,
+        optionText: questionOptions.optionText,
+        order: questionOptions.order,
+      })
+      .from(questionOptions)
+      .where(inArray(questionOptions.questionId, qIds));
+
+    return snapshot.map((snap) => {
+      const q = qRows.find((x) => x.id === snap.questionId)!;
+      let orderIds: string[] = [];
+      try {
+        orderIds = JSON.parse(snap.optionOrder) as string[];
+      } catch {
+        orderIds = [];
+      }
+      const opts = options.filter((o) => o.questionId === q.id);
+      const ordered =
+        orderIds.length > 0
+          ? orderIds
+              .map((id, idx) => {
+                const o = opts.find((x) => x.id === id);
+                return o ? { id: o.id, optionText: o.optionText, order: idx } : null;
+              })
+              .filter(Boolean) as { id: string; optionText: string; order: number }[]
+          : opts
+              .slice()
+              .sort((a, b) => a.order - b.order)
+              .map((o, idx) => ({ id: o.id, optionText: o.optionText, order: idx }));
+      return {
+        id: q.id,
+        questionText: q.questionText,
+        difficulty: q.difficulty,
+        order: snap.position,
+        options: ordered,
+      };
+    });
+  }
+
+  // Legacy fallback: fixed list by examination id
+  const [attempt] = await db
+    .select()
+    .from(examinationAttempts)
+    .where(eq(examinationAttempts.id, attemptId))
+    .limit(1);
+  if (!attempt) return [];
+
   const links = await db
     .select({
       questionId: examinationQuestions.questionId,
       order: examinationQuestions.order,
     })
     .from(examinationQuestions)
-    .where(eq(examinationQuestions.examinationId, examId))
+    .where(eq(examinationQuestions.examinationId, attempt.examinationId))
     .orderBy(asc(examinationQuestions.order));
 
   if (links.length === 0) return [];
@@ -174,18 +280,118 @@ export async function startExamAttempt(params: {
     now.getTime() + exam.durationMinutes * 60 * 1000
   );
 
-  const [attempt] = await db
-    .insert(examinationAttempts)
-    .values({
-      id: createId("examatt"),
-      examinationId: params.examId,
-      userId: params.userId,
-      status: "IN_PROGRESS",
-      startedAt: now,
-      deadlineAt,
-      totalQuestions: exam.totalQuestions,
-    })
-    .returning();
+  // Build the question snapshot for this attempt
+  let snapshot: { questionId: string; position: number; optionOrder: string }[] = [];
+
+  if (exam.drawFromPool) {
+    if (!exam.courseId) throw new Error("NOT_ENOUGH_QUESTIONS");
+    const pool = await db
+      .select({ id: questions.id })
+      .from(questions)
+      .where(
+        and(
+          eq(questions.courseId, exam.courseId),
+          eq(questions.status, "PUBLISHED"),
+          or(eq(questions.usage, "EXAM"), eq(questions.usage, "BOTH"))
+        )
+      );
+    const poolIds = pool.map((r) => r.id);
+
+    // Prefer questions this student has not seen in prior attempts of this exam
+    const prior = await db
+      .select({ questionId: examinationAttemptQuestions.questionId })
+      .from(examinationAttemptQuestions)
+      .innerJoin(
+        examinationAttempts,
+        eq(examinationAttemptQuestions.attemptId, examinationAttempts.id)
+      )
+      .where(
+        and(
+          eq(examinationAttempts.userId, params.userId),
+          eq(examinationAttempts.examinationId, params.examId)
+        )
+      );
+    const seen = new Set(prior.map((r) => r.questionId));
+    const unseen = poolIds.filter((id) => !seen.has(id));
+    const drawn = drawExamQuestionIds(poolIds, unseen, exam.totalQuestions);
+
+    const opts = await db
+      .select({
+        id: questionOptions.id,
+        questionId: questionOptions.questionId,
+      })
+      .from(questionOptions)
+      .where(inArray(questionOptions.questionId, drawn));
+
+    snapshot = drawn.map((qId, pos) => {
+      const oids = opts.filter((o) => o.questionId === qId).map((o) => o.id);
+      shuffleCrypto(oids);
+      return {
+        questionId: qId,
+        position: pos + 1,
+        optionOrder: JSON.stringify(oids),
+      };
+    });
+  } else {
+    const links = await db
+      .select({
+        questionId: examinationQuestions.questionId,
+        order: examinationQuestions.order,
+      })
+      .from(examinationQuestions)
+      .where(eq(examinationQuestions.examinationId, params.examId))
+      .orderBy(asc(examinationQuestions.order));
+
+    const qIds = links.map((l) => l.questionId);
+    const opts =
+      qIds.length > 0
+        ? await db
+            .select({
+              id: questionOptions.id,
+              questionId: questionOptions.questionId,
+            })
+            .from(questionOptions)
+            .where(inArray(questionOptions.questionId, qIds))
+        : [];
+
+    snapshot = links.map((link) => {
+      const oids = opts.filter((o) => o.questionId === link.questionId).map((o) => o.id);
+      return {
+        questionId: link.questionId,
+        position: link.order,
+        optionOrder: JSON.stringify(oids),
+      };
+    });
+  }
+
+  const attemptId = createId("examatt");
+  const [attempt] = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(examinationAttempts)
+      .values({
+        id: attemptId,
+        examinationId: params.examId,
+        userId: params.userId,
+        status: "IN_PROGRESS",
+        startedAt: now,
+        deadlineAt,
+        totalQuestions: snapshot.length || exam.totalQuestions,
+      })
+      .returning();
+
+    if (snapshot.length > 0) {
+      await tx.insert(examinationAttemptQuestions).values(
+        snapshot.map((s) => ({
+          id: createId("eaq"),
+          attemptId,
+          questionId: s.questionId,
+          position: s.position,
+          optionOrder: s.optionOrder,
+        }))
+      );
+    }
+    return [row];
+  });
 
   return attempt;
 }
@@ -216,31 +422,45 @@ export async function submitExamAttempt(params: {
   const pastDeadline = now > attempt.deadlineAt;
   const status = params.auto || pastDeadline ? "AUTO_SUBMITTED" : "SUBMITTED";
 
-  // Load question IDs for this exam
-  const links = await db
-    .select({ questionId: examinationQuestions.questionId })
-    .from(examinationQuestions)
-    .where(eq(examinationQuestions.examinationId, attempt.examinationId));
+  // Prefer attempt snapshot; fall back to fixed examination_questions
+  const snapRows = await db
+    .select({ questionId: examinationAttemptQuestions.questionId })
+    .from(examinationAttemptQuestions)
+    .where(eq(examinationAttemptQuestions.attemptId, params.attemptId))
+    .orderBy(asc(examinationAttemptQuestions.position));
 
-  const qIds = links.map((l) => l.questionId);
+  let qIds = snapRows.map((r) => r.questionId);
+  if (qIds.length === 0) {
+    const links = await db
+      .select({ questionId: examinationQuestions.questionId })
+      .from(examinationQuestions)
+      .where(eq(examinationQuestions.examinationId, attempt.examinationId));
+    qIds = links.map((l) => l.questionId);
+  }
 
-  const correctRows =
+  const optionRows =
     qIds.length > 0
       ? await db
           .select({
             questionId: questionOptions.questionId,
             optionId: questionOptions.id,
+            isCorrect: questionOptions.isCorrect,
           })
           .from(questionOptions)
-          .where(
-            and(
-              inArray(questionOptions.questionId, qIds),
-              eq(questionOptions.isCorrect, true)
-            )
-          )
+          .where(inArray(questionOptions.questionId, qIds))
       : [];
 
-  const correctMap = new Map(correctRows.map((r) => [r.questionId, r.optionId]));
+  const correctMap = new Map<string, string>();
+  const validByQ = new Map<string, Set<string>>();
+  for (const r of optionRows) {
+    let set = validByQ.get(r.questionId);
+    if (!set) {
+      set = new Set();
+      validByQ.set(r.questionId, set);
+    }
+    set.add(r.optionId);
+    if (r.isCorrect) correctMap.set(r.questionId, r.optionId);
+  }
 
   let correctCount = 0;
   let incorrectCount = 0;
@@ -253,29 +473,19 @@ export async function submitExamAttempt(params: {
   }[] = [];
 
   for (const qId of qIds) {
-    const selected = params.answers[qId] ?? null;
+    const raw = params.answers[qId] ?? null;
+    const valid = validByQ.get(qId);
+    const selected = raw && valid?.has(raw) ? raw : null;
     const correctOpt = correctMap.get(qId) ?? null;
-    if (!selected) {
+    if (!raw) {
       unansweredCount++;
-      graded.push({
-        questionId: qId,
-        selectedOptionId: null,
-        isCorrect: null,
-      });
-    } else if (correctOpt && selected === correctOpt) {
+      graded.push({ questionId: qId, selectedOptionId: null, isCorrect: null });
+    } else if (selected && correctOpt && selected === correctOpt) {
       correctCount++;
-      graded.push({
-        questionId: qId,
-        selectedOptionId: selected,
-        isCorrect: true,
-      });
+      graded.push({ questionId: qId, selectedOptionId: selected, isCorrect: true });
     } else {
       incorrectCount++;
-      graded.push({
-        questionId: qId,
-        selectedOptionId: selected,
-        isCorrect: false,
-      });
+      graded.push({ questionId: qId, selectedOptionId: selected, isCorrect: false });
     }
   }
 
