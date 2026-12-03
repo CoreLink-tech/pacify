@@ -52,6 +52,8 @@ export default async function ExamsPage() {
             exams.map(async (exam) => {
               const attempts = await countUserAttempts(user.id, exam.id);
               const max = exam.maxAttempts ?? 1;
+              const attemptsLabel =
+                max > 0 ? `${attempts}/${max} attempts` : `${attempts} · unlimited`;
               return (
                 <Link key={exam.id} href={`/exams/${exam.id}`}>
                   <Card className="transition-shadow hover:shadow-md">
@@ -68,7 +70,7 @@ export default async function ExamsPage() {
                         </p>
                       </div>
                       <Badge variant="secondary">
-                        {attempts}/{max} attempts
+                        {attemptsLabel}
                       </Badge>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </CardContent>

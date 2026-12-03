@@ -31,7 +31,7 @@ export default async function ExamDetailPage({ params }: Props) {
     getInProgressAttempt(user.id, examId),
   ]);
   const max = exam.maxAttempts ?? 1;
-  const canStart = attempts < max || !!inProgress;
+  const canStart = max <= 0 || attempts < max || !!inProgress;
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8 sm:px-6">
@@ -69,7 +69,7 @@ export default async function ExamDetailPage({ params }: Props) {
             <div>
               <dt className="text-muted-foreground">Attempts used</dt>
               <dd className="font-medium">
-                {attempts} / {max}
+                {max > 0 ? `${attempts} / ${max}` : `${attempts} · unlimited`}
               </dd>
             </div>
           </dl>

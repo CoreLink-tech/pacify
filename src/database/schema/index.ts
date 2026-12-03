@@ -30,6 +30,9 @@ export type QuestionSource = (typeof questionSourceEnum)[number];
 export const difficultyEnum = ["EASY", "MEDIUM", "HARD"] as const;
 export type Difficulty = (typeof difficultyEnum)[number];
 
+export const questionUsageEnum = ["PRACTICE", "EXAM", "BOTH"] as const;
+export type QuestionUsage = (typeof questionUsageEnum)[number];
+
 export const examAttemptStatusEnum = [
   "IN_PROGRESS",
   "SUBMITTED",
@@ -316,6 +319,10 @@ export const questions = sqliteTable(
     source: text("source", { enum: questionSourceEnum })
       .notNull()
       .default("ADMIN_CREATED"),
+    /** PRACTICE = topic quiz only; EXAM = exam pool only; BOTH = either. */
+    usage: text("usage", { enum: questionUsageEnum })
+      .notNull()
+      .default("PRACTICE"),
     sourceYear: integer("source_year"),
     sourceReference: text("source_reference"),
     status: text("status", { enum: contentStatusEnum })
@@ -334,6 +341,7 @@ export const questions = sqliteTable(
     index("questions_topic_idx").on(table.topicId),
     index("questions_status_idx").on(table.status),
     index("questions_source_idx").on(table.source),
+    index("questions_usage_idx").on(table.usage),
   ]
 );
 
@@ -416,7 +424,15 @@ export const examinations = sqliteTable(
     passingScore: real("passing_score"),
     availableFrom: integer("available_from", { mode: "timestamp" }),
     availableUntil: integer("available_until", { mode: "timestamp" }),
+    /** 0 = unlimited attempts. */
     maxAttempts: integer("max_attempts").default(1),
+    /**
+     * When true, each attempt draws totalQuestions at random from the course
+     * exam pool (usage EXAM|BOTH) instead of the fixed examination_questions list.
+     */
+    drawFromPool: integer("draw_from_pool", { mode: "boolean" })
+      .notNull()
+      .default(false),
     status: text("status", { enum: contentStatusEnum })
       .notNull()
       .default("DRAFT"),

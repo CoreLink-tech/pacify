@@ -164,8 +164,9 @@ export async function startExamAttempt(params: {
   }
 
   const attempts = await countUserAttempts(params.userId, params.examId);
+  // maxAttempts 0 = unlimited
   const max = exam.maxAttempts ?? 1;
-  if (attempts >= max) {
+  if (max > 0 && attempts >= max) {
     throw new Error("MAX_ATTEMPTS");
   }
 

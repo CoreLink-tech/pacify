@@ -14,7 +14,8 @@
     "db:seed": "tsx src/database/seed.ts",
     "db:seed:content": "tsx src/database/content-seed.ts",
     "typecheck": "tsc --noEmit",
-    "test:unit": "tsx scripts/test-activation-code.ts && tsx scripts/test-mobile-practice.ts"
+    "test:unit": "tsx scripts/test-activation-code.ts && tsx scripts/test-mobile-practice.ts",
+    "content:import": "tsx scripts/content-import.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.10.4",
