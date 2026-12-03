@@ -129,28 +129,33 @@ export async function submitPracticeAttempt(params: {
     throw new Error("No questions in attempt");
   }
 
-  // Load correct options for these questions only
-  const correctRows = await db
+  // Load all options for these questions (membership + correctness).
+  // Invalid selectedOptionIds must not be written (FK to question_options)
+  // and are treated as incorrect instead of 500-ing.
+  const optionRows = await db
     .select({
       questionId: questionOptions.questionId,
       optionId: questionOptions.id,
+      isCorrect: questionOptions.isCorrect,
       explanation: questions.explanation,
     })
     .from(questionOptions)
     .innerJoin(questions, eq(questionOptions.questionId, questions.id))
-    .where(
-      and(
-        inArray(questionOptions.questionId, questionIds),
-        eq(questionOptions.isCorrect, true)
-      )
-    );
+    .where(inArray(questionOptions.questionId, questionIds));
 
-  const correctByQuestion = new Map(
-    correctRows.map((r) => [r.questionId, r.optionId])
-  );
-  const explanationByQuestion = new Map(
-    correctRows.map((r) => [r.questionId, r.explanation])
-  );
+  const correctByQuestion = new Map<string, string>();
+  const validOptionsByQuestion = new Map<string, Set<string>>();
+  for (const r of optionRows) {
+    let set = validOptionsByQuestion.get(r.questionId);
+    if (!set) {
+      set = new Set();
+      validOptionsByQuestion.set(r.questionId, set);
+    }
+    set.add(r.optionId);
+    if (r.isCorrect) {
+      correctByQuestion.set(r.questionId, r.optionId);
+    }
+  }
 
   let correctCount = 0;
   let incorrectCount = 0;
@@ -163,17 +168,21 @@ export async function submitPracticeAttempt(params: {
   }[] = [];
 
   for (const qId of questionIds) {
-    const selected = answers[qId] ?? null;
+    const rawSelected = answers[qId] ?? null;
+    const valid = validOptionsByQuestion.get(qId);
+    // Drop option ids that do not belong to this question (avoids FK failure).
+    const selected =
+      rawSelected && valid?.has(rawSelected) ? rawSelected : null;
     const correctOpt = correctByQuestion.get(qId) ?? null;
 
-    if (!selected) {
+    if (!rawSelected) {
       unansweredCount++;
       graded.push({
         questionId: qId,
         selectedOptionId: null,
         isCorrect: null,
       });
-    } else if (correctOpt && selected === correctOpt) {
+    } else if (selected && correctOpt && selected === correctOpt) {
       correctCount++;
       graded.push({
         questionId: qId,
@@ -181,6 +190,7 @@ export async function submitPracticeAttempt(params: {
         isCorrect: true,
       });
     } else {
+      // Wrong answer, or a forged option id that was stripped → incorrect.
       incorrectCount++;
       graded.push({
         questionId: qId,
