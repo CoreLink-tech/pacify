@@ -655,6 +655,16 @@ export const systemSettings = sqliteTable("system_settings", {
     .default(sql`(unixepoch())`),
 });
 
+/**
+ * Shared rate-limit counters (Turso-backed so serverless instances share state).
+ * resetAt is unix epoch milliseconds.
+ */
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull().default(0),
+  resetAt: integer("reset_at").notNull(),
+});
+
 // Relations (simplified for space)
 export const usersRelations = relations(users, ({ one, many }) => ({
   faculty: one(faculties, { fields: [users.facultyId], references: [faculties.id] }),

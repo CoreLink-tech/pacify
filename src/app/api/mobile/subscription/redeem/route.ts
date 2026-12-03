@@ -7,7 +7,7 @@ import { writeAuditLog } from "@/lib/security/audit";
 export async function POST(request: Request) {
   const a = await mobileAuth();
   if (!a.ok) return a.response;
-  const rl = rateLimit({ key: `redeem:${a.user.id}`, limit: 10, windowMs: 15 * 60 * 1000 });
+  const rl = await rateLimit({ key: `redeem:${a.user.id}`, limit: 10, windowMs: 15 * 60 * 1000 });
   if (!rl.ok) return NextResponse.json({ error: "RATE_LIMITED", message: "Too many attempts. Please wait a few minutes and try again." }, { status: 429 });
   let body: any;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "INVALID_JSON", message: "Invalid request body." }, { status: 400 }); }
