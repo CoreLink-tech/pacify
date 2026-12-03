@@ -10,7 +10,37 @@ import {
 } from "@/database/schema";
 import { createId } from "@/lib/utils/id";
 
-/** Questions for practice — never includes isCorrect for the client before submit */
+/** Options whose wording should stay last after a shuffle. */
+function isPinnedLastOption(text: string): boolean {
+  const t = text.trim().toLowerCase();
+  return (
+    t.startsWith("all of the above") ||
+    t.startsWith("none of the above") ||
+    t.startsWith("both ") ||
+    t === "both a and b" ||
+    t === "both a and c" ||
+    t === "a and b only" ||
+    t === "a, b and c"
+  );
+}
+
+/** Fisher–Yates shuffle (in place). */
+function shuffleInPlace<T>(arr: T[]): void {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+}
+
+/**
+ * Questions for practice — never includes isCorrect for the client before submit.
+ * The ID set is deterministic (orderBy createdAt + limit). Display order of
+ * questions and of options is shuffled per call so sessions feel different;
+ * grading and mobile re-derivation use IDs only, so the set stays identical.
+ * "All of the above" / "None of the above" / "Both …" options stay last.
+ */
 export async function getPracticeQuestions(topicId: string, limit = 20) {
   const rows = await db
     .select({
@@ -28,6 +58,10 @@ export async function getPracticeQuestions(topicId: string, limit = 20) {
 
   if (rows.length === 0) return [];
 
+  // Shuffle question display order after the limit is applied so the graded
+  // ID set is unchanged.
+  shuffleInPlace(rows);
+
   const qIds = rows.map((q) => q.id);
   const options = await db
     .select({
@@ -40,12 +74,23 @@ export async function getPracticeQuestions(topicId: string, limit = 20) {
     .where(inArray(questionOptions.questionId, qIds))
     .orderBy(asc(questionOptions.order));
 
-  return rows.map((q) => ({
-    ...q,
-    options: options
+  return rows.map((q) => {
+    const opts = options
       .filter((o) => o.questionId === q.id)
-      .map((o) => ({ id: o.id, optionText: o.optionText, order: o.order })),
-  }));
+      .map((o) => ({ id: o.id, optionText: o.optionText, order: o.order }));
+
+    const pinned = opts.filter((o) => isPinnedLastOption(o.optionText));
+    const rest = opts.filter((o) => !isPinnedLastOption(o.optionText));
+    shuffleInPlace(rest);
+    const ordered = rest.concat(pinned);
+    // Re-number order so Android (sortedBy { order }) and the web array
+    // both show the shuffled sequence.
+    ordered.forEach((o, i) => {
+      o.order = i;
+    });
+
+    return { ...q, options: ordered };
+  });
 }
 
 export async function getTopicMeta(topicId: string) {
