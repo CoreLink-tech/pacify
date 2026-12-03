@@ -120,6 +120,8 @@ export type RedeemResult =
 /**
  * Atomically redeem an activation code for the current active semester.
  * Race-safe: only one redeem succeeds per code.
+ * Claim + subscription write run in one transaction so a failed subscription
+ * write leaves the code AVAILABLE.
  */
 export async function redeemActivationCode(params: {
   userId: string;
@@ -196,59 +198,90 @@ export async function redeemActivationCode(params: {
     };
   }
 
-  // Atomic claim: update only if still AVAILABLE
-  const claimed = await db
-    .update(activationCodes)
-    .set({
-      status: "REDEEMED",
-      redeemedBy: params.userId,
-      redeemedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(activationCodes.id, codeRow.id),
-        eq(activationCodes.status, "AVAILABLE")
-      )
-    )
-    .returning({ id: activationCodes.id });
+  try {
+    // Claim the code and write/reactivate the subscription in one transaction.
+    // If the subscription write fails (or the unique index fires), the claim
+    // is rolled back and the code stays AVAILABLE.
+    const result = await db.transaction(async (tx) => {
+      const claimed = await tx
+        .update(activationCodes)
+        .set({
+          status: "REDEEMED",
+          redeemedBy: params.userId,
+          redeemedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(activationCodes.id, codeRow.id),
+            eq(activationCodes.status, "AVAILABLE")
+          )
+        )
+        .returning({ id: activationCodes.id });
 
-  if (claimed.length === 0) {
-    // Lost race
-    return {
-      success: false,
-      error: "ALREADY_REDEEMED",
-      message: "This activation code has already been used.",
-    };
-  }
+      if (claimed.length === 0) {
+        // Lost race on the code itself
+        return {
+          success: false as const,
+          error: "ALREADY_REDEEMED" as const,
+          message: "This activation code has already been used.",
+        };
+      }
 
-  const subscriptionId = createId("sub");
+      if (existingSub) {
+        await tx
+          .update(subscriptions)
+          .set({
+            status: "ACTIVE",
+            activationCodeId: codeRow.id,
+            activatedAt: new Date(),
+            revokedAt: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(subscriptions.id, existingSub.id));
 
-  if (existingSub) {
-    await db
-      .update(subscriptions)
-      .set({
+        return {
+          success: true as const,
+          subscriptionId: existingSub.id,
+        };
+      }
+
+      const subscriptionId = createId("sub");
+      await tx.insert(subscriptions).values({
+        id: subscriptionId,
+        userId: params.userId,
+        semesterId: activeSemester.id,
         status: "ACTIVE",
         activationCodeId: codeRow.id,
         activatedAt: new Date(),
-        revokedAt: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(subscriptions.id, existingSub.id));
+      });
 
-    return { success: true, subscriptionId: existingSub.id };
+      return { success: true as const, subscriptionId };
+    });
+
+    return result;
+  } catch (err) {
+    // Concurrent insert for the same (user_id, semester_id) hits the unique
+    // index. The transaction has already rolled back, so the code is still
+    // AVAILABLE and must not be reported as burned.
+    const message = err instanceof Error ? err.message : String(err);
+    if (
+      message.includes("UNIQUE constraint failed") ||
+      message.includes("subscriptions_user_semester")
+    ) {
+      return {
+        success: false,
+        error: "ALREADY_SUBSCRIBED",
+        message: "You already have an active subscription for this semester.",
+      };
+    }
+    console.error("redeemActivationCode transaction error:", err);
+    return {
+      success: false,
+      error: "UNKNOWN",
+      message: "Could not redeem the code. Please try again.",
+    };
   }
-
-  await db.insert(subscriptions).values({
-    id: subscriptionId,
-    userId: params.userId,
-    semesterId: activeSemester.id,
-    status: "ACTIVE",
-    activationCodeId: codeRow.id,
-    activatedAt: new Date(),
-  });
-
-  return { success: true, subscriptionId };
 }
 
 export async function listActivationCodes(limit = 100) {
