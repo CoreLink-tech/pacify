@@ -14,8 +14,14 @@ export async function POST(request: Request) {
   try { attempt = await startExamAttempt({ userId: a.user.id, examId: body.examId }); }
   catch (err) {
     const m = err instanceof Error ? err.message : "ERROR";
+    if (m === "NOT_ENOUGH_QUESTIONS") {
+      return NextResponse.json(
+        { error: "NOT_ENOUGH_QUESTIONS", message: "This exam isn't ready yet. Please check back soon." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: m, message: m }, { status: 409 });
   }
-  const questions = await getExamQuestionsForAttempt(attempt.examinationId);
+  const questions = await getExamQuestionsForAttempt(attempt.id);
   return NextResponse.json({ attempt: { id: attempt.id, startedAt: attempt.startedAt.toISOString(), deadlineAt: attempt.deadlineAt.toISOString(), totalQuestions: attempt.totalQuestions }, questions });
 }

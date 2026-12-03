@@ -14,7 +14,8 @@
     "db:seed": "tsx src/database/seed.ts",
     "db:seed:content": "tsx src/database/content-seed.ts",
     "typecheck": "tsc --noEmit",
-    "test:unit": "tsx scripts/test-activation-code.ts && tsx scripts/test-mobile-practice.ts"
+    "test:unit": "tsx scripts/test-activation-code.ts && tsx scripts/test-mobile-practice.ts && tsx scripts/test-exam-draw.ts",
+    "content:import": "tsx scripts/content-import.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.10.4",
@@ -27,6 +28,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.0.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "zod": "^3.24.1"
   },
   "devDependencies": {

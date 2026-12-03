@@ -170,6 +170,37 @@ body {
   color: #475569;
   font-style: italic;
 }
+.prose-academic table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.95em;
+}
+.prose-academic th,
+.prose-academic td {
+  border: 1px solid #e2e8f0;
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+.prose-academic th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+.prose-academic hr {
+  border: none;
+  border-top: 1px solid #e2e8f0;
+  margin: 1.5rem 0;
+}
+.prose-academic em {
+  font-style: italic;
+}
+.prose-academic ul {
+  list-style: disc;
+}
+.prose-academic ol {
+  list-style: decimal;
+}
+
 
 /* Loading skeleton */
 @keyframes shimmer {

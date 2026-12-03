@@ -277,6 +277,15 @@ fun friendlyError(e: Throwable): String = when {
 
 data class ReviewOption(val id: String, val text: String, val isCorrect: Boolean)
 data class ReviewItem(val questionText: String, val explanation: String?, val selectedOptionId: String?, val isCorrect: Boolean?, val options: List<ReviewOption>)
+data class PracticeCheck(val isCorrect: Boolean, val correctOptionId: String, val explanation: String?)
+fun parsePracticeCheck(json: String): PracticeCheck {
+    val ob = org.json.JSONObject(json)
+    return PracticeCheck(
+        ob.optBoolean("isCorrect", false),
+        ob.optString("correctOptionId", ""),
+        if (ob.isNull("explanation")) null else ob.optString("explanation")
+    )
+}
 data class PracticeResult(val totalQuestions: Int, val correctCount: Int, val percentage: Double, val review: List<ReviewItem>)
 
 /** Parses POST .../practice/submit: { result: { totals..., details: [...] } }. */

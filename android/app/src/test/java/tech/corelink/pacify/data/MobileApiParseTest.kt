@@ -71,6 +71,12 @@ class MobileApiParseTest {
     }
 
     @Test
+    fun practiceCheckParsed() {
+        val c = parsePracticeCheck("""{"isCorrect":true,"correctOptionId":"o2","explanation":"Because."}""")
+        assertEquals(true, c.isCorrect); assertEquals("o2", c.correctOptionId); assertEquals("Because.", c.explanation)
+    }
+
+    @Test
     fun practiceParsed() {
         val p = parsePractice("""{"topic":{"id":"t1","title":"Cell"},"questions":[{"id":"q1","questionText":"?","difficulty":"EASY","options":[{"id":"o1","optionText":"a","order":1}]}]}""")
         assertEquals("t1", p.topicId); assertEquals("a", p.questions[0].options[0].text)

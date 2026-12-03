@@ -47,6 +47,7 @@ import tech.corelink.pacify.data.MobileApiClient
 import tech.corelink.pacify.data.ProgressStore
 import tech.corelink.pacify.data.Topic
 import tech.corelink.pacify.ui.theme.PacifyBorder
+import tech.corelink.pacify.ui.markdown.MarkdownContent
 import tech.corelink.pacify.ui.theme.PacifyMutedForeground
 import tech.corelink.pacify.ui.theme.PacifyPrimary
 import tech.corelink.pacify.ui.viewmodel.TopicUiState
@@ -145,7 +146,7 @@ private fun TopicContent(
                         Text(state.materialTitle ?: "Lecture summary", fontWeight = FontWeight.Medium, fontSize = 14.sp)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text(state.materialBody, fontSize = 15.sp, color = MaterialTheme.colorScheme.onBackground)
+                    MarkdownContent(state.materialBody)
                 }
             }
         } else {

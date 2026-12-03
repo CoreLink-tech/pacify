@@ -6,6 +6,8 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { hasActiveSubscription } from "@/lib/auth/subscription";
 import { getTopicForStudent, recordTopicAccess } from "@/services/learning";
 import { MarkCompleteButton } from "@/components/learning/mark-complete-button";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,9 +69,26 @@ export default async function TopicPage({ params }: Props) {
             <BookOpen className="h-4 w-4 text-primary" />
             <span className="text-sm font-medium">{material.title}</span>
           </div>
-          {/* Content is stored as markdown/plain structured text — render safely as pre-wrapped text for now */}
-          <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-slate-700">
-            {material.content}
+          <div className="text-[15px] leading-relaxed text-slate-700">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              skipHtml
+              components={{
+                a: ({ href, children }) => {
+                  const safe =
+                    typeof href === "string" &&
+                    (href.startsWith("http://") || href.startsWith("https://"));
+                  if (!safe) return <span>{children}</span>;
+                  return (
+                    <a href={href} rel="noopener noreferrer" target="_blank">
+                      {children}
+                    </a>
+                  );
+                },
+              }}
+            >
+              {material.content}
+            </ReactMarkdown>
           </div>
         </article>
       ) : (
