@@ -61,45 +61,48 @@ jobs:
       - name: Test
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Restore or create release signing key
-        uses: actions/cache@v4
-        with:
-          path: |
-            android/pacify-release.jks
-            android/pacify-release.pw
-          key: pacify-release-keystore-v1
+      # ---- pull_request: debug build only, no signing / upload / release ----
+      - name: Build debug APK (PR)
+        if: github.event_name == 'pull_request'
+        run: ./gradlew assembleDebug --stacktrace
 
-      - name: Prepare signing key
+      # ---- push/main, tags, workflow_dispatch: require secrets and release ----
+      - name: Require release signing secrets
+        if: github.event_name != 'pull_request'
         env:
           SECRET_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           SECRET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$SECRET_KEYSTORE_BASE64" ]; then
-            echo "$SECRET_KEYSTORE_BASE64" | base64 -d > pacify-release.jks
-            printf '%s' "$SECRET_KEYSTORE_PASSWORD" > pacify-release.pw
-            echo "Using keystore from repository secrets"
-          elif [ ! -f pacify-release.jks ]; then
-            openssl rand -hex 16 | tr -d '\n' > pacify-release.pw
-            keytool -genkeypair -v -keystore pacify-release.jks -alias pacify \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$(cat pacify-release.pw)" -keypass "$(cat pacify-release.pw)" \
-              -dname "CN=PACIFY, O=ZenLink Technologies, C=NG"
-            echo "Generated a new keystore (cached for later builds)"
-          else
-            echo "Using cached keystore"
+          if [ -z "$SECRET_KEYSTORE_BASE64" ] || [ -z "$SECRET_KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets are required for release builds."
+            echo "Generate a keystore (see android/README.md → Release signing), then set both secrets on this repository."
+            exit 1
           fi
+
+      - name: Prepare signing key
+        if: github.event_name != 'pull_request'
+        env:
+          SECRET_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$SECRET_KEYSTORE_BASE64" | base64 -d > pacify-release.jks
+          printf '%s' "$SECRET_KEYSTORE_PASSWORD" > pacify-release.pw
+          echo "Using keystore from repository secrets"
           echo "KEYSTORE_FILE=$PWD/pacify-release.jks" >> "$GITHUB_ENV"
           echo "KEYSTORE_PASSWORD=$(cat pacify-release.pw)" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=pacify" >> "$GITHUB_ENV"
           echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - name: Build release APK
+        if: github.event_name != 'pull_request'
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Name the APK
+        if: github.event_name != 'pull_request'
         run: cp app/build/outputs/apk/release/app-release.apk "pacify-v0.1.${{ github.run_number }}.apk"
 
       - name: Upload APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: pacify-release-${{ github.sha }}
