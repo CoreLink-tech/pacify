@@ -24,7 +24,7 @@ export default async function QuestionBankPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Question bank</h1>
         <p className="text-sm text-muted-foreground">
-          Read-only overview of every question students can practise with. There is no in-app question editor yet, so new questions are still added through the content seed scripts.
+          Read-only overview of practice and exam-pool questions. Add or update content with npm run content:import (see content/README.md).
         </p>
       </div>
 
@@ -91,7 +91,7 @@ export default async function QuestionBankPage() {
                         c.published === 0 ? "text-amber-700" : ""
                       }`}
                     >
-                      {c.published} / {c.total}
+                      {c.published} · practice {c.practice} · exam pool {c.examPool}{c.poolWarning ? ` ⚠ need ≥${c.poolNeed}` : ""} / {c.total}
                     </span>
                   </li>
                 ))}
