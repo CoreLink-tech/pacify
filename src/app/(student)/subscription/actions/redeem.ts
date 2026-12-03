@@ -17,7 +17,7 @@ export async function redeemCodeAction(
 ): Promise<RedeemState> {
   const user = await requireUser();
 
-  const rl = rateLimit({
+  const rl = await rateLimit({
     key: `redeem:${user.id}`,
     limit: 10,
     windowMs: 15 * 60 * 1000,

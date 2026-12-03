@@ -28,7 +28,7 @@ export async function generateCodesAction(
 ): Promise<GenerateCodesState> {
   const admin = await requireAdmin();
 
-  const rl = rateLimit({
+  const rl = await rateLimit({
     key: `gen-codes:${admin.id}`,
     limit: 20,
     windowMs: 60 * 60 * 1000,

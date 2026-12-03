@@ -18,7 +18,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   const e = await requireEntitled(a.user);
   if (!e.ok) return e.response;
 
-  const rl = rateLimit({ key: `practice:${a.user.id}`, limit: 60, windowMs: 15 * 60 * 1000 });
+  const rl = await rateLimit({ key: `practice:${a.user.id}`, limit: 60, windowMs: 15 * 60 * 1000 });
   if (!rl.ok) {
     return NextResponse.json(
       { error: "RATE_LIMITED", message: "Too many attempts. Please wait a few minutes and try again." },

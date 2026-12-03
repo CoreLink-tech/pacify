@@ -31,11 +31,55 @@ Run on a device: enable USB debugging, then `./gradlew installDebug`. Or open th
 
 Workflow: `.github/workflows/android.yml`
 
-- Triggers: push to `main` and pull requests, but only when files under `android/**` (or the workflow itself) change, plus manual dispatch.
-- Job: `assembleDebug` on `ubuntu-latest` with JDK 17 and the Android SDK preinstalled.
-- Artifact: `pacify-debug-<sha>.apk`, kept 30 days.
+- Triggers: push to `main` / tags `v*`, pull requests, and manual dispatch — only when files under `android/**` or the workflow itself change.
+- **Pull requests:** unit tests + `assembleDebug` only. No signing, no artifact upload, no GitHub Release.
+- **Push to main / tags / workflow_dispatch:** unit tests, then a signed release APK. Requires repository secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` (see below). Fails early with a clear message if either is missing. Publishes a GitHub Release with the APK.
 
 The Next.js app is unaffected: it still builds and deploys via Vercel as before.
+
+## Release signing
+
+Release builds are signed with a keystore stored only in GitHub Actions secrets. Never commit `.jks`, `.keystore`, or password files (they are gitignored).
+
+### 1. Generate a keystore
+
+On a machine with JDK 17 (desktop or Termux on Android):
+
+```bash
+# Termux only:
+pkg install openjdk-17
+
+keytool -genkeypair -v \
+  -keystore pacify-release.jks \
+  -alias pacify \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -storepass 'YOUR_STRONG_PASSWORD' \
+  -keypass 'YOUR_STRONG_PASSWORD' \
+  -dname "CN=PACIFY, O=ZenLink Technologies, C=NG"
+```
+
+Use the **same** password for store and key (the workflow expects one password).
+
+### 2. Encode the keystore
+
+```bash
+# Linux / Termux (no line wraps):
+base64 -w0 pacify-release.jks > pacify-release.jks.b64
+
+# macOS:
+base64 -i pacify-release.jks -o pacify-release.jks.b64
+```
+
+### 3. Set GitHub repository secrets
+
+In the repo → **Settings → Secrets and variables → Actions**:
+
+| Secret name           | Value                                              |
+|-----------------------|----------------------------------------------------|
+| `KEYSTORE_BASE64`     | full contents of `pacify-release.jks.b64`          |
+| `KEYSTORE_PASSWORD`   | the password you passed to `-storepass` / `-keypass` |
+
+Keep a secure offline backup of the `.jks` and password. If the key is lost, existing installs cannot be updated in place.
 
 ## Layout
 
@@ -44,9 +88,9 @@ android/
   app/src/main/java/tech/corelink/pacify/
     MainActivity.kt          # single activity, Compose host
     PacifyApplication.kt
-    data/                    # (empty, future data layer)
+    data/                    # API client, session, stores
     ui/
-      screen/HomeScreen.kt   # foundation home screen
+      screen/                # Compose screens
       theme/                 # Color.kt, Theme.kt (PACIFY palette)
   app/src/main/res/          # launcher icon, theme, strings
   gradle/wrapper/            # Gradle 8.9 wrapper

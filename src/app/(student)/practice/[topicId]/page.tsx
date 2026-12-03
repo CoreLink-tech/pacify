@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { hasActiveSubscription } from "@/lib/auth/subscription";
 import { getPracticeQuestions, getTopicMeta } from "@/services/cbt";
+import { PRACTICE_LIMIT } from "@/lib/mobile/practice";
 import { PracticeEngine } from "@/components/cbt/practice-engine";
 
 type Props = { params: Promise<{ topicId: string }> };
@@ -19,7 +20,7 @@ export default async function PracticePage({ params }: Props) {
 
   const [meta, questions] = await Promise.all([
     getTopicMeta(topicId),
-    getPracticeQuestions(topicId),
+    getPracticeQuestions(topicId, PRACTICE_LIMIT),
   ]);
 
   if (!meta) notFound();

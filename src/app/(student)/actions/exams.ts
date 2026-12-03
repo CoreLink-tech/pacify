@@ -16,7 +16,7 @@ export async function startExamAction(examId: string) {
     return { error: "Active subscription required." };
   }
 
-  const rl = rateLimit({
+  const rl = await rateLimit({
     key: `start-exam:${user.id}`,
     limit: 20,
     windowMs: 60 * 60 * 1000,
